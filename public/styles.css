@@ -577,6 +577,23 @@ button.reaccion{font:inherit;cursor:pointer}
   width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.5);
   background:rgba(0,0,0,.45);color:#fff;font-size:26px;line-height:1;cursor:pointer;padding:0;
 }
+/* Pie del visor de historias: barra de reacciones (una por persona,
+   con toggle; la propia va resaltada) y, solo pa' la autora, la
+   lista de quién vio su historia y el detalle de las reacciones. */
+.vh-pie{width:100%;max-width:640px;margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.vh-reacciones{display:flex;gap:4px;justify-content:center;flex-wrap:wrap}
+.vh-reacc{
+  font-size:24px;line-height:1.25;padding:4px 9px;border-radius:999px;cursor:pointer;
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);
+}
+.vh-reacc.mia{background:var(--purpura);border-color:var(--rosa)}
+.vh-vistas{
+  background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.25);border-radius:12px;
+  padding:8px 12px;color:#fff;font-size:13px;max-height:22vh;overflow-y:auto;
+}
+.vh-vistas-titulo{margin:4px 0;font-weight:700}
+.vh-vista{display:inline-flex;align-items:center;gap:5px;margin:2px 8px 2px 0}
+.vh-reacc-detalle{margin:2px 0}
 .vh-prev{left:8px}
 .vh-next{right:8px}
 /* Aviso de novedades (v31): tarjeta centrada sobre un fondo oscuro,
