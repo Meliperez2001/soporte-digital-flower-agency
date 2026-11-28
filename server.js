@@ -192,7 +192,7 @@ app.get('/api/me', auth, (req, res) => res.json({ user: publicUser(req.user) }))
    versión más nueva que la copia instalada. Debe coincidir con
    APP_VERSION de public/app.js; ambas se suben juntas en cada
    despliegue. Es solo una etiqueta, sin datos de nadie. */
-const APP_VERSION = 'v30';
+const APP_VERSION = 'v31';
 app.get('/api/version', (req, res) => res.json({ version: APP_VERSION }));
 
 /* ------------------------------------------------------------------ */
@@ -410,6 +410,146 @@ app.delete('/api/anuncios/:id/comentarios/:cid', auth, (req, res) => {
   anuncio.comentarios = anuncio.comentarios.filter((x) => x.id !== cid);
   save();
   res.json({ ok: true });
+});
+
+/* ------------------------------------------------------------------ */
+/* Historias (v31, pedido de Mell el 28/11/2026)                       */
+/*                                                                     */
+/* Una sección NUEVA e independiente de los Anuncios, tipo Instagram/  */
+/* WhatsApp: una fila de cuadraditos arriba de la app con las cosas    */
+/* del día. TODAS las usuarias con sesión pueden publicar su historia  */
+/* (texto, foto o video, rehusando la subida de adjuntos de los        */
+/* chats) y cada historia se elimina SOLA a las 24 horas de            */
+/* publicada — la regla vive aquí, en el servidor, y aplica a todas    */
+/* por igual. Cada quien borra las suyas; las administradoras pueden   */
+/* borrar cualquiera. Sin reacciones ni comentarios (eso es solo de    */
+/* los Anuncios, que se quedan PERMANENTES hasta que Mell los borre)   */
+/* y sin aviso push: Mell no lo pidió. Viven en db.historias y sus     */
+/* archivos en UPLOADS_DIR/historias.                                  */
+/* ------------------------------------------------------------------ */
+if (!Array.isArray(db.historias)) db.historias = [];
+if (!db.seq) db.seq = { user: 1, caso: 1, msg: 1 };
+if (!db.seq.historia) db.seq.historia = db.historias.reduce((m, h) => Math.max(m, h.id || 0), 0) + 1;
+
+const HISTORIAS_DIR = path.join(UPLOADS_DIR, 'historias');
+fs.mkdirSync(HISTORIAS_DIR, { recursive: true });
+
+const HISTORIA_VIDA_MS = 24 * 60 * 60 * 1000;
+function historiaExpirada(h) {
+  const t = Date.parse(h && h.createdAt);
+  if (Number.isNaN(t)) return false;
+  return Date.now() - t > HISTORIA_VIDA_MS;
+}
+function borrarArchivoHistoria(h) {
+  if (h && h.archivo && h.archivo.startsWith('/uploads/historias/')) {
+    fs.unlink(path.join(HISTORIAS_DIR, path.basename(h.archivo)), () => {});
+  }
+}
+/* Al leer, las vencidas se excluyen Y se borran del registro (con su
+   archivo), pa' que no se acumule basura en el servidor. */
+function purgarHistoriasExpiradas() {
+  if (!db.historias.length) return;
+  const vencidas = db.historias.filter(historiaExpirada);
+  if (!vencidas.length) return;
+  for (const h of vencidas) borrarArchivoHistoria(h);
+  db.historias = db.historias.filter((h) => !historiaExpirada(h));
+  save();
+}
+function historiaPublica(h) {
+  return {
+    id: h.id,
+    autorId: h.autorId,
+    autorNombre: h.autorNombre,
+    autorFoto: fotoDe(h.autorId),
+    texto: h.texto || '',
+    archivo: h.archivo || null,
+    mime: h.mime || '',
+    createdAt: h.createdAt,
+  };
+}
+
+/* Subida de la foto o el video de una historia: la misma maquinaria de
+   adjuntos de los chats (multer a disco, máx. MAX_FILE_MB), limitada a
+   imágenes y videos, que es lo que una historia admite. */
+const HISTORIA_EXT_POR_MIME = {
+  'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif',
+  'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov',
+};
+const uploadHistoria = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => cb(null, HISTORIAS_DIR),
+    filename: (req, file, cb) => {
+      const ext = HISTORIA_EXT_POR_MIME[mimeLimpio(file.mimetype)] || '.bin';
+      cb(null, `historia-${req.user.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`);
+    },
+  }),
+  limits: { fileSize: MAX_FILE_MB * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (HISTORIA_EXT_POR_MIME[mimeLimpio(file.mimetype)]) return cb(null, true);
+    cb(new Error('La historia solo admite una foto o un video.'));
+  },
+});
+
+app.get('/api/historias', auth, (req, res) => {
+  purgarHistoriasExpiradas();
+  const lista = db.historias
+    .slice()
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+    .map(historiaPublica);
+  res.json({ historias: lista });
+});
+app.post('/api/historias', auth, (req, res) => {
+  uploadHistoria.single('file')(req, res, (err) => {
+    if (err) {
+      const msg = err.code === 'LIMIT_FILE_SIZE'
+        ? `El archivo es muy grande: el máximo es ${MAX_FILE_MB} MB.`
+        : err.message || 'No se pudo subir la historia.';
+      return res.status(400).json({ error: msg });
+    }
+    const texto = String((req.body || {}).texto || '').trim();
+    if (!texto && !req.file) {
+      if (req.file) fs.unlink(req.file.path, () => {});
+      return res.status(400).json({ error: 'Escribe algo o adjunta una foto o un video para tu historia.' });
+    }
+    const historia = {
+      id: nextId('historia'),
+      autorId: req.user.id,
+      autorNombre: req.user.nombre,
+      texto: texto.slice(0, 1000),
+      archivo: req.file ? '/uploads/historias/' + req.file.filename : null,
+      mime: req.file ? mimeLimpio(req.file.mimetype) : '',
+      createdAt: new Date().toISOString(),
+    };
+    db.historias.push(historia);
+    save();
+    res.json({ historia: historiaPublica(historia) });
+  });
+});
+app.delete('/api/historias/:id', auth, (req, res) => {
+  const id = Number(req.params.id);
+  const h = db.historias.find((x) => x.id === id);
+  if (!h) return res.status(404).json({ error: 'Esa historia ya no existe.' });
+  if (req.user.rol !== 'admin' && h.autorId !== req.user.id) {
+    return res.status(403).json({ error: 'Solo puedes borrar tus propias historias.' });
+  }
+  borrarArchivoHistoria(h);
+  db.historias = db.historias.filter((x) => x.id !== id);
+  save();
+  res.json({ ok: true });
+});
+/* Las fotos y videos de las historias se ven entre TODAS las usuarias
+   con sesión (las historias son el espacio común del día), así que
+   basta con estar autenticada; sin sesión no se sirven. Solo se sirve
+   un archivo que una historia vigente tenga registrado. */
+app.get('/uploads/historias/:name', authFlexible, (req, res) => {
+  purgarHistoriasExpiradas();
+  const name = path.basename(req.params.name);
+  const h = db.historias.find((x) => x.archivo === '/uploads/historias/' + name);
+  if (!h) return res.status(404).end();
+  const file = path.join(HISTORIAS_DIR, name);
+  if (!fs.existsSync(file)) return res.status(404).end();
+  if (h.mime) res.type(mimeLimpio(h.mime));
+  res.sendFile(file);
 });
 
 /* ------------------------------------------------------------------ */
