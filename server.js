@@ -40,7 +40,12 @@ const TIPOS_CASO = ['apelar', 'suspension', 'puntos', 'fondos', 'funciones', 'ot
 /* Utilidades                                                          */
 /* ------------------------------------------------------------------ */
 function publicUser(u) {
-  return { id: u.id, nombre: u.nombre, email: u.email, tiktok: u.tiktok || '', rol: u.rol, foto: u.foto || null };
+  return {
+    id: u.id, nombre: u.nombre, email: u.email, tiktok: u.tiktok || '', rol: u.rol, foto: u.foto || null,
+    /* v32: si ya vio el tour de bienvenida. Las cuentas nuevas nacen
+       en false; la migración del store pone true a las anteriores. */
+    tour_visto: Boolean(u.tour_visto),
+  };
 }
 /** Foto de perfil de una usuaria (o null si usa el avatar de iniciales). */
 function fotoDe(userId) {
@@ -143,6 +148,7 @@ function esAdminPrincipal(u) {
       tiktok: '',
       foto: null,
       rol: 'admin',
+      tour_visto: true,
       passwordHash: bcrypt.hashSync(password, 10),
       createdAt: new Date().toISOString(),
     });
@@ -168,6 +174,8 @@ app.post('/api/register', async (req, res) => {
     tiktok: String(tiktok || '').trim(),
     foto: null,
     rol: 'creadora',
+    /* v32: cuenta nueva = tour de bienvenida pendiente de ver. */
+    tour_visto: false,
     passwordHash: bcrypt.hashSync(String(password), 10),
     createdAt: new Date().toISOString(),
   };
@@ -187,12 +195,23 @@ app.post('/api/login', async (req, res) => {
 
 app.get('/api/me', auth, (req, res) => res.json({ user: publicUser(req.user) }));
 
+/* Tour de bienvenida (v32, pedido de Mell el 28/11/2026): cuando una
+   creadora NUEVA termina (o salta) la guía con flechas de su primer
+   ingreso, el cliente avisa aquí y queda marcado pa' que no le salga
+   nunca más. Las administradoras no lo ven; si lo llaman, no pasa
+   nada malo: solo queda registrado. */
+app.post('/api/tour/visto', auth, (req, res) => {
+  req.user.tour_visto = true;
+  save();
+  res.json({ ok: true, tour_visto: true });
+});
+
 /* Versión pública de la app (v21): la consulta el actualizador
    automático del cliente pa' saber si el servidor ya va por una
    versión más nueva que la copia instalada. Debe coincidir con
    APP_VERSION de public/app.js; ambas se suben juntas en cada
    despliegue. Es solo una etiqueta, sin datos de nadie. */
-const APP_VERSION = 'v31';
+const APP_VERSION = 'v32';
 app.get('/api/version', (req, res) => res.json({ version: APP_VERSION }));
 
 /* ------------------------------------------------------------------ */
@@ -434,6 +453,17 @@ if (!db.seq.historia) db.seq.historia = db.historias.reduce((m, h) => Math.max(m
 const HISTORIAS_DIR = path.join(UPLOADS_DIR, 'historias');
 fs.mkdirSync(HISTORIAS_DIR, { recursive: true });
 
+/* Plantillas de las historias de TEXTO (v32, tipo Instagram): colores
+   sólidos/degradados y tres de la agencia. La historia guarda el id
+   de su plantilla en el campo `plantilla`; el cliente pinta el fondo
+   con CSS (sin imágenes externas). Las historias de texto viejas no
+   traen plantilla: al servirlas se les pone la de por defecto. */
+const PLANTILLAS_HISTORIA = [
+  'purpura', 'rosado', 'malva', 'azul', 'verde', 'anaranjado', 'negro',
+  'dfa-malva-flores', 'dfa-purpura', 'dfa-rosado-flores',
+];
+const PLANTILLA_HISTORIA_DEFECTO = 'dfa-purpura';
+
 const HISTORIA_VIDA_MS = 24 * 60 * 60 * 1000;
 function historiaExpirada(h) {
   const t = Date.parse(h && h.createdAt);
@@ -464,6 +494,9 @@ function historiaPublica(h, user) {
     autorNombre: h.autorNombre,
     autorFoto: fotoDe(h.autorId),
     texto: h.texto || '',
+    /* v32: plantilla de fondo de la historia de texto; las viejas
+       sin plantilla se sirven con la de por defecto. */
+    plantilla: PLANTILLAS_HISTORIA.includes(h.plantilla) ? h.plantilla : PLANTILLA_HISTORIA_DEFECTO,
     archivo: h.archivo || null,
     mime: h.mime || '',
     createdAt: h.createdAt,
@@ -549,11 +582,21 @@ app.post('/api/historias', auth, (req, res) => {
       if (req.file) fs.unlink(req.file.path, () => {});
       return res.status(400).json({ error: 'Escribe algo o adjunta una foto o un video para tu historia.' });
     }
+    /* v32: plantilla elegida pa' la historia de texto. Si viene una
+       que no está en la lista, se rechaza (400) en vez de guardar
+       cualquier cosa; si no viene, queda null y al servirla se usa
+       la de por defecto. */
+    const plantillaPedida = String((req.body || {}).plantilla || '').trim();
+    if (plantillaPedida && !PLANTILLAS_HISTORIA.includes(plantillaPedida)) {
+      if (req.file) fs.unlink(req.file.path, () => {});
+      return res.status(400).json({ error: 'Esa plantilla no existe.' });
+    }
     const historia = {
       id: nextId('historia'),
       autorId: req.user.id,
       autorNombre: req.user.nombre,
       texto: texto.slice(0, 1000),
+      plantilla: plantillaPedida || null,
       archivo: req.file ? '/uploads/historias/' + req.file.filename : null,
       mime: req.file ? mimeLimpio(req.file.mimetype) : '',
       createdAt: new Date().toISOString(),
