@@ -525,6 +525,73 @@ button.reaccion{font:inherit;cursor:pointer}
 .comentario-form{display:flex;gap:6px;margin-top:8px}
 .comentario-input{flex:1;min-width:0;border:1px solid var(--borde);border-radius:999px;padding:7px 12px;font:inherit;background:transparent;color:var(--texto)}
 .comentario-enviar{white-space:nowrap}
+/* Historias (v31): fila horizontal de cuadraditos arriba de la lista,
+   tipo Instagram/WhatsApp. Cada cuadradito lleva el anillo degradado
+   púrpura/rosado de la app y el nombre de la autora debajo. El «+»
+   abre el formulario de publicar (texto y foto o video opcional). */
+.fila-historias{display:flex;gap:12px;overflow-x:auto;padding:6px 2px 4px;-webkit-overflow-scrolling:touch}
+.historia-item{
+  background:none;border:none;padding:0;cursor:pointer;flex:none;
+  display:flex;flex-direction:column;align-items:center;gap:5px;width:72px;
+  font:inherit;color:var(--texto);
+}
+.historia-cuadro{
+  width:66px;height:66px;border-radius:20px;position:relative;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,var(--purpura),var(--rosa));
+  border:2px solid var(--purpura-claro);box-shadow:var(--sombra);
+}
+.historia-cuadro img,.historia-cuadro video{width:100%;height:100%;object-fit:cover;display:block}
+.historia-inicial{font-size:24px;font-weight:800;color:#fff}
+.historia-mas{font-size:34px;font-weight:400;color:#fff;line-height:1}
+.historia-play{
+  position:absolute;right:4px;bottom:4px;width:18px;height:18px;border-radius:50%;
+  background:rgba(0,0,0,.55);color:#fff;font-size:10px;line-height:18px;text-align:center;
+}
+.historia-nombre{font-size:11px;max-width:72px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#form-historia{margin-top:10px}
+#historia-texto{width:100%;box-sizing:border-box;border:1px solid var(--borde);border-radius:10px;padding:10px;font:inherit;background:transparent;color:inherit;resize:vertical}
+/* Visor de historias a pantalla completa: media contenida al centro,
+   texto debajo (o grande y centrado si la historia es solo texto),
+   barritas de progreso arriba y flechas a los lados. */
+.visor-historia{flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
+.visor-historia img,.visor-historia video{max-width:100%;max-height:62%;object-fit:contain;border-radius:14px}
+.vh-barras{position:absolute;top:calc(8px + env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:4px;z-index:102}
+.vh-barra{flex:1;height:3px;border-radius:99px;background:rgba(255,255,255,.35)}
+.vh-barra.vista,.vh-barra.actual{background:#fff}
+.vh-cabecera{
+  position:absolute;top:calc(20px + env(safe-area-inset-top));left:12px;right:64px;
+  display:flex;align-items:center;gap:9px;color:#fff;z-index:102;
+}
+.vh-cabecera .avatar{width:34px;height:34px;font-size:13px}
+.vh-quien{flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vh-hora{opacity:.75;font-size:12px}
+.vh-borrar{color:#fff;border-color:rgba(255,255,255,.5);font-size:12px;padding:4px 10px;flex:none}
+.vh-texto{
+  color:#fff;font-size:17px;line-height:1.45;text-align:center;margin:14px 6px 0;
+  max-width:640px;white-space:pre-wrap;word-break:break-word;
+}
+.vh-texto.solo{font-size:24px;font-weight:600}
+.vh-nav{
+  position:absolute;top:50%;transform:translateY(-50%);z-index:102;
+  width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.5);
+  background:rgba(0,0,0,.45);color:#fff;font-size:26px;line-height:1;cursor:pointer;padding:0;
+}
+.vh-prev{left:8px}
+.vh-next{right:8px}
+/* Aviso de novedades (v31): tarjeta centrada sobre un fondo oscuro,
+   una sola vez por versión y por cuenta; se cierra con «Entendido». */
+.modal-novedades{
+  position:fixed;inset:0;z-index:110;background:rgba(14,6,22,.78);
+  display:flex;align-items:center;justify-content:center;padding:20px;
+}
+.novedades-card{
+  background:var(--tarjeta);border:1px solid var(--borde);border-radius:var(--radio);
+  box-shadow:var(--sombra);padding:22px;max-width:440px;width:100%;
+  display:flex;flex-direction:column;gap:16px;
+}
+.novedades-texto{font-size:16px;line-height:1.55;color:var(--texto)}
+.novedades-card .btn{align-self:stretch}
 .grabando{display:flex;align-items:center;gap:12px;color:var(--grave);font-size:14px;margin:8px 2px 0}
 .grabando[hidden]{display:none}
 .grabando #grabando-tiempo{flex:1;text-align:center;font-variant-numeric:tabular-nums}
