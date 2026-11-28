@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
    si un teléfono sirve una carcasa vieja, el sello lo delata (muestra
    la versión vieja o no aparece) y no hay que adivinar si un problema
    visual es caché o un bug real. */
-const APP_VERSION = 'v32';
+const APP_VERSION = 'v33';
 for (const idSello of ['version-pie', 'version-perfil']) {
   const sello = $(idSello);
   if (sello) sello.textContent = 'Soporte DFA · ' + APP_VERSION;
@@ -24,8 +24,7 @@ for (const idSello of ['version-pie', 'version-perfil']) {
 const NOVEDADES = {
   version: APP_VERSION,
   texto: `✨ ¡Tenemos novedades!
-🧭 Guía de bienvenida: las chicas que se registren de ahora en adelante reciben al entrar una guía rápida con flechas que les enseña dónde está cada cosa de la app.
-🌸 Historias con plantillas: al publicar una historia ya pueden elegir «Escribir texto» y poner su texto sobre fondos de colores y plantillas de la agencia, tipo Instagram.`,
+👀 Historias con vista previa: ahora desde la fila ya se ve una vista previa difuminada del contenido de cada historia, tipo WhatsApp. Al tocarla, por dentro se sigue viendo nítida como siempre.`,
 };
 function claveNovedades() {
   return 'sdfa_novedades_' + NOVEDADES.version + '_visto_' + (yo ? yo.id : '');
@@ -723,29 +722,48 @@ let historiasCache = [];
 let historiaIdx = 0;
 function miniHistoriaHTML(h) {
   if (h.archivo && (h.mime || '').startsWith('image/')) {
-    return `<img src="${urlFoto(h.archivo)}" alt="">`;
+    return `<img class="historia-previa-media historia-difuminada" src="${urlFoto(h.archivo)}" alt="">`;
   }
   if (h.archivo && (h.mime || '').startsWith('video/')) {
-    return `<video src="${urlFoto(h.archivo)}" muted playsinline preload="metadata"></video><span class="historia-play">▶</span>`;
+    return `<video class="historia-previa-media historia-difuminada" src="${urlFoto(h.archivo)}" muted playsinline preload="metadata"></video><span class="historia-play">▶</span>`;
   }
-  /* Historia de texto (v32): el cuadradito lleva el fondo de su
-     plantilla y las iniciales de la autora encima. */
-  return `<span class="historia-inicial">${esc(inicialesDe(h.autorNombre))}</span>`;
+  /* Historia de texto (v33): como en WhatsApp, desde fuera se intuye
+     el contenido: la plantilla y el texto se ven con un difuminado
+     suave. Si una historia vieja no trae texto, se muestran las
+     iniciales de la autora dentro de esa misma vista previa. */
+  const contenido = String(h.texto || '').trim() || inicialesDe(h.autorNombre);
+  return `<span class="historia-previa-fondo plantilla-bg plantilla-${esc(h.plantilla || 'dfa-purpura')} historia-difuminada"><span class="historia-previa-texto">${esc(contenido)}</span></span>`;
 }
 function claseCuadroHistoria(h) {
-  return h.archivo ? '' : ` plantilla-bg plantilla-${esc(h.plantilla || 'dfa-purpura')}`;
+  /* Desde v33 la plantilla de una historia de texto vive en su fondo
+     interior difuminado, no en el cuadro exterior: así el anillo y el
+     borde del tile se quedan nítidos. */
+  return '';
 }
 async function cargarHistorias() {
   if (!yo) return;
   try {
     const { historias } = await api('/api/historias');
     historiasCache = historias;
+    /* La API llega ordenada de la más reciente a la más antigua. La
+       fila muestra UN tile por autora y su vista previa es la primera
+       aparición de esa autora: su historia más reciente. El índice
+       guardado en el tile sigue siendo el de historiasCache, así el
+       visor abre exactamente en esa historia y no cambia su avance. */
+    const autorasConTile = new Set();
+    const tilesHistorias = [];
+    historias.forEach((h, i) => {
+      const autora = h.autorId != null ? `id:${h.autorId}` : `nombre:${h.autorNombre || ''}`;
+      if (autorasConTile.has(autora)) return;
+      autorasConTile.add(autora);
+      tilesHistorias.push({ h, i });
+    });
     $('panel-historias').hidden = false;
     $('fila-historias').innerHTML = `
       <button type="button" class="historia-item" id="btn-nueva-historia" title="Publicar tu historia del día">
         <span class="historia-cuadro historia-mas">+</span>
         <span class="historia-nombre">Tu historia</span>
-      </button>` + historias.map((h, i) => `
+      </button>` + tilesHistorias.map(({ h, i }) => `
       <button type="button" class="historia-item" data-historia="${i}" title="Historia de ${esc(h.autorNombre || '')}">
         <span class="historia-cuadro${claseCuadroHistoria(h)}">${miniHistoriaHTML(h)}</span>
         <span class="historia-nombre">${esc((h.autorNombre || '').split(' ')[0])}</span>
