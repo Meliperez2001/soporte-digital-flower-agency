@@ -7,11 +7,39 @@ const $ = (id) => document.getElementById(id);
    si un teléfono sirve una carcasa vieja, el sello lo delata (muestra
    la versión vieja o no aparece) y no hay que adivinar si un problema
    visual es caché o un bug real. */
-const APP_VERSION = 'v30';
+const APP_VERSION = 'v31';
 for (const idSello of ['version-pie', 'version-perfil']) {
   const sello = $(idSello);
   if (sello) sello.textContent = 'Soporte DFA · ' + APP_VERSION;
 }
+/* Aviso de novedades (v31, pedido de Mell el 28/11/2026): cada vez que
+   la app trae algo nuevo, al abrirla le sale a CADA usuaria (creadoras
+   y administradoras, incluida Mell, pa' que vea cómo les sale a ellas)
+   un aviso de «qué hay de nuevo», como hace WhatsApp al actualizar.
+   Mecanismo REUTILIZABLE: un aviso por versión, mostrado una sola vez
+   por usuaria — se marca como visto al tocar «Entendido» y se guarda
+   en el teléfono con clave por versión Y por cuenta, así cada cuenta
+   lo ve una vez en cada aparato. En futuras versiones solo hay que
+   cambiar el texto de aquí (y la versión sale sola de APP_VERSION). */
+const NOVEDADES = {
+  version: APP_VERSION,
+  texto: `✨ ¡Tenemos novedades!
+📣 Anuncios: un espacio para los avisos importantes de la agencia. Ahora pueden reaccionar con emojis y comentar debajo de cada anuncio.
+🌸 Historias: la fila de cuadraditos que ven arriba. Ahí pueden subir fotos, videos o texto de su día, y también ver lo que suban las demás. Las historias se borran solas a las 24 horas.`,
+};
+function claveNovedades() {
+  return 'sdfa_novedades_' + NOVEDADES.version + '_visto_' + (yo ? yo.id : '');
+}
+function mostrarNovedades() {
+  if (!yo || NOVEDADES.version !== APP_VERSION) return;
+  try { if (localStorage.getItem(claveNovedades())) return; } catch (e) { /* sin almacenamiento: se muestra igual */ }
+  $('novedades-texto').innerHTML = esc(NOVEDADES.texto).replace(/\n/g, '<br>');
+  $('modal-novedades').hidden = false;
+}
+$('btn-novedades-ok').onclick = () => {
+  try { localStorage.setItem(claveNovedades(), '1'); } catch (e) { /* si no se puede guardar, se cierra igual */ }
+  $('modal-novedades').hidden = true;
+};
 const ESTADOS = ['nuevo', 'esperando_evidencia', 'evidencia_completa', 'listos', 'resuelto', 'cerrado'];
 const ESTADO_LABELS = {
   nuevo: 'Nuevo', esperando_evidencia: 'Esperando evidencia', evidencia_completa: 'Evidencia completa',
@@ -119,6 +147,9 @@ function salir() {
   $('btn-usuarias').hidden = true; $('panel-usuarias').hidden = true;
   $('btn-directorio').hidden = true; $('panel-directorio').hidden = true;
   $('panel-anuncios').hidden = true;
+  $('panel-historias').hidden = true;
+  cerrarVisorHistoria();
+  $('modal-novedades').hidden = true;
   cerrarMenuCaso();
   mostrar('vista-auth');
 }
@@ -182,6 +213,7 @@ function entrar(d) {
   mostrar('vista-lista');
   estadoNotif();
   asegurarSuscripcion();
+  mostrarNovedades();
 }
 $('btn-salir').onclick = salir;
 
@@ -538,7 +570,142 @@ async function borrarAnuncio(id) {
   } catch (e) { alert(e.message); }
 }
 
+/* ---------------- Historias (v31) ----------------
+   Sección NUEVA, independiente de los Anuncios: una fila de
+   cuadraditos arriba de la lista, tipo Instagram/WhatsApp, con las
+   cosas del día. TODAS las usuarias publican su historia (texto,
+   foto o video) y todas ven las de las demás; el servidor borra cada
+   historia a las 24 horas de publicada. Al tocar un cuadradito se
+   abre el visor a pantalla completa y se pasa a la anterior o la
+   siguiente con las flechas. Cada quien borra las suyas y las
+   administradoras cualquiera (el servidor lo vuelve a verificar).
+   Sin reacciones ni comentarios: eso es solo de los Anuncios. */
+let historiasCache = [];
+let historiaIdx = 0;
+function miniHistoriaHTML(h) {
+  if (h.archivo && (h.mime || '').startsWith('image/')) {
+    return `<img src="${urlFoto(h.archivo)}" alt="">`;
+  }
+  if (h.archivo && (h.mime || '').startsWith('video/')) {
+    return `<video src="${urlFoto(h.archivo)}" muted playsinline preload="metadata"></video><span class="historia-play">▶</span>`;
+  }
+  return `<span class="historia-inicial">${esc(inicialesDe(h.autorNombre))}</span>`;
+}
+async function cargarHistorias() {
+  if (!yo) return;
+  try {
+    const { historias } = await api('/api/historias');
+    historiasCache = historias;
+    $('panel-historias').hidden = false;
+    $('fila-historias').innerHTML = `
+      <button type="button" class="historia-item" id="btn-nueva-historia" title="Publicar tu historia del día">
+        <span class="historia-cuadro historia-mas">+</span>
+        <span class="historia-nombre">Tu historia</span>
+      </button>` + historias.map((h, i) => `
+      <button type="button" class="historia-item" data-historia="${i}" title="Historia de ${esc(h.autorNombre || '')}">
+        <span class="historia-cuadro">${miniHistoriaHTML(h)}</span>
+        <span class="historia-nombre">${esc((h.autorNombre || '').split(' ')[0])}</span>
+      </button>`).join('');
+    $('btn-nueva-historia').onclick = () => { $('form-historia').hidden = !$('form-historia').hidden; };
+    for (const b of $('fila-historias').querySelectorAll('[data-historia]')) {
+      b.onclick = () => abrirVisorHistoria(Number(b.dataset.historia));
+    }
+  } catch (e) { /* si las historias fallan, la lista de casos sigue */ }
+}
+$('historia-archivo').onchange = () => {
+  const f = $('historia-archivo').files[0];
+  $('historia-archivo-nombre').textContent = f ? f.name : '';
+};
+$('btn-publicar-historia').onclick = async () => {
+  if (bloqueadoPorPreview()) return;
+  const texto = $('historia-texto').value.trim();
+  const f = $('historia-archivo').files[0];
+  $('historia-error').textContent = '';
+  if (!texto && !f) { $('historia-error').textContent = 'Escribe algo o adjunta una foto o un video.'; return; }
+  const fd = new FormData();
+  fd.append('texto', texto);
+  if (f) fd.append('file', f);
+  try {
+    const r = await fetch('/api/historias', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fd });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'No se pudo publicar la historia.');
+    $('historia-texto').value = '';
+    $('historia-archivo').value = '';
+    $('historia-archivo-nombre').textContent = '';
+    $('form-historia').hidden = true;
+    cargarHistorias();
+  } catch (e) { $('historia-error').textContent = e.message; }
+};
+/* Visor de historias a pantalla completa, con barritas de progreso
+   arriba y flechas pa' pasar de una a otra, como en Instagram. */
+function detenerVideoHistoria() {
+  const vid = $('vh-video');
+  if (!vid) return;
+  try { vid.pause(); } catch (e) { /* sin video en curso */ }
+  vid.removeAttribute('src');
+  try { vid.load(); } catch (e) { /* nada que recargar */ }
+}
+function pintarHistoria() {
+  const h = historiasCache[historiaIdx];
+  if (!h) { cerrarVisorHistoria(); return; }
+  detenerVideoHistoria();
+  $('vh-barras').innerHTML = historiasCache.map((_, i) =>
+    `<span class="vh-barra${i < historiaIdx ? ' vista' : ''}${i === historiaIdx ? ' actual' : ''}"></span>`).join('');
+  pintarAvatar($('vh-avatar'), h.autorNombre, h.autorFoto);
+  $('vh-nombre').textContent = h.autorNombre || '';
+  $('vh-hora').textContent = hora(h.createdAt);
+  const img = $('vh-img');
+  const vid = $('vh-video');
+  const txt = $('vh-texto');
+  img.hidden = true; img.removeAttribute('src');
+  vid.hidden = true;
+  if (h.archivo && (h.mime || '').startsWith('image/')) {
+    img.src = urlFoto(h.archivo);
+    img.hidden = false;
+  } else if (h.archivo && (h.mime || '').startsWith('video/')) {
+    vid.src = urlFoto(h.archivo);
+    vid.hidden = false;
+    vid.play().catch(() => { /* si el teléfono no lo auto-reproduce, quedan los controles */ });
+  }
+  txt.classList.toggle('solo', !h.archivo);
+  if (h.texto) { txt.textContent = h.texto; txt.hidden = false; }
+  else { txt.hidden = true; txt.textContent = ''; }
+  $('vh-borrar').hidden = !(yo && (yo.rol === 'admin' || h.autorId === yo.id));
+  $('vh-anterior').hidden = historiaIdx <= 0;
+  $('vh-siguiente').hidden = historiaIdx >= historiasCache.length - 1;
+}
+function abrirVisorHistoria(i) {
+  if (!historiasCache.length) return;
+  historiaIdx = Math.max(0, Math.min(i, historiasCache.length - 1));
+  $('visor-historia').hidden = false;
+  pintarHistoria();
+}
+function cerrarVisorHistoria() {
+  const v = $('visor-historia');
+  if (v) v.hidden = true;
+  detenerVideoHistoria();
+}
+$('vh-cerrar').onclick = cerrarVisorHistoria;
+$('vh-anterior').onclick = () => { if (historiaIdx > 0) { historiaIdx--; pintarHistoria(); } };
+$('vh-siguiente').onclick = () => { if (historiaIdx < historiasCache.length - 1) { historiaIdx++; pintarHistoria(); } };
+$('vh-borrar').onclick = async () => {
+  const h = historiasCache[historiaIdx];
+  if (!h || bloqueadoPorPreview()) return;
+  if (!confirm('¿Borrar esta historia?')) return;
+  try {
+    await api('/api/historias/' + h.id, { method: 'DELETE' });
+    historiasCache = historiasCache.filter((x) => x.id !== h.id);
+    if (!historiasCache.length) cerrarVisorHistoria();
+    else {
+      if (historiaIdx >= historiasCache.length) historiaIdx = historiasCache.length - 1;
+      pintarHistoria();
+    }
+    cargarHistorias();
+  } catch (e) { alert(e.message); }
+};
+
 async function cargarLista() {
+  cargarHistorias();
   cargarAnuncios();
   if (vistaPrevia) {
     /* Vista previa: se muestra la lista como la vería una creadora sin casos.
@@ -925,7 +1092,11 @@ $('chat-mensajes').addEventListener('click', (e) => {
    sobre el contenido (los botones y campos quedan fuera del bloqueo
    del doble toque, pa' no comerse toques legítimos). El visor de fotos
    queda EXENTO: ahí el pellizco sí acerca la imagen. */
-function visorAbierto() { const v = $('visor-foto'); return v && !v.hidden; }
+function visorAbierto() {
+  const v = $('visor-foto');
+  const h = $('visor-historia');
+  return Boolean((v && !v.hidden) || (h && !h.hidden));
+}
 document.addEventListener('gesturestart', (e) => { if (!visorAbierto()) e.preventDefault(); });
 document.addEventListener('touchmove', (e) => {
   if (e.touches.length > 1 && !visorAbierto()) e.preventDefault();
