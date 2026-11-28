@@ -525,10 +525,10 @@ button.reaccion{font:inherit;cursor:pointer}
 .comentario-form{display:flex;gap:6px;margin-top:8px}
 .comentario-input{flex:1;min-width:0;border:1px solid var(--borde);border-radius:999px;padding:7px 12px;font:inherit;background:transparent;color:var(--texto)}
 .comentario-enviar{white-space:nowrap}
-/* Historias (v31): fila horizontal de cuadraditos arriba de la lista,
-   tipo Instagram/WhatsApp. Cada cuadradito lleva el anillo degradado
-   púrpura/rosado de la app y el nombre de la autora debajo. El «+»
-   abre el formulario de publicar (texto y foto o video opcional). */
+/* Historias (v31; vista previa v33): fila horizontal de cuadraditos
+   arriba de la lista. Hay un tile por autora, con el nombre debajo y
+   una vista previa difuminada de su historia más reciente, tipo
+   WhatsApp; el «+» abre el formulario de publicar. */
 .fila-historias{display:flex;gap:12px;overflow-x:auto;padding:6px 2px 4px;-webkit-overflow-scrolling:touch}
 .historia-item{
   background:none;border:none;padding:0;cursor:pointer;flex:none;
@@ -542,6 +542,21 @@ button.reaccion{font:inherit;cursor:pointer}
   border:2px solid var(--purpura-claro);box-shadow:var(--sombra);
 }
 .historia-cuadro img,.historia-cuadro video{width:100%;height:100%;object-fit:cover;display:block}
+/* Vista previa v33: solo se difumina el CONTENIDO interior del tile
+   (foto, primer frame del video o fondo+texto). La escala evita que
+   el blur deje bordes transparentes/feos contra el anillo del tile;
+   el visor no usa estas clases y por dentro todo se ve nítido. */
+.historia-difuminada{filter:blur(2.5px);transform:scale(1.1)}
+.historia-previa-fondo{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  overflow:hidden;
+}
+.historia-previa-texto{
+  display:block;max-width:100%;padding:8px;box-sizing:border-box;
+  color:#fff;font-size:10.5px;font-weight:700;line-height:1.25;text-align:center;
+  overflow:hidden;overflow-wrap:anywhere;text-shadow:0 1px 6px rgba(30,0,50,.5);
+}
+.plantilla-dfa-rosado-flores .historia-previa-texto{color:#5b1476;text-shadow:none}
 .historia-inicial{font-size:24px;font-weight:800;color:#fff}
 .historia-mas{font-size:34px;font-weight:400;color:#fff;line-height:1}
 .historia-play{
