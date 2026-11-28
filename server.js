@@ -455,8 +455,10 @@ function purgarHistoriasExpiradas() {
   db.historias = db.historias.filter((h) => !historiaExpirada(h));
   save();
 }
-function historiaPublica(h) {
-  return {
+function historiaPublica(h, user) {
+  if (!Array.isArray(h.vistas)) h.vistas = [];
+  if (!h.reacciones || typeof h.reacciones !== 'object') h.reacciones = {};
+  const pub = {
     id: h.id,
     autorId: h.autorId,
     autorNombre: h.autorNombre,
@@ -465,7 +467,43 @@ function historiaPublica(h) {
     archivo: h.archivo || null,
     mime: h.mime || '',
     createdAt: h.createdAt,
+    /* La reacción de quien mira (pa' pintar la suya resaltada y poder
+       quitarla): es lo único de las reacciones que ve quien no es la
+       autora. */
+    miReaccion: null,
   };
+  for (const [emoji, ids] of Object.entries(h.reacciones)) {
+    if (Array.isArray(ids) && user && ids.includes(user.id)) pub.miReaccion = emoji;
+  }
+  /* Privacidad tipo Instagram: SOLO la autora ve quién vio su historia
+     y el detalle de sus reacciones (qué emoji puso cada quién). Las
+     administradoras ven esto solo en SUS historias, igual que
+     cualquier autora: en las de otra persona no les llega nada. */
+  if (user && h.autorId === user.id) {
+    pub.vistas = h.vistas.map((v) => ({
+      nombre: v.nombre,
+      foto: fotoDe(v.userId),
+      createdAt: v.createdAt,
+    }));
+    pub.reaccionesDetalle = Object.entries(h.reacciones)
+      .filter(([, ids]) => Array.isArray(ids) && ids.length)
+      .map(([emoji, ids]) => ({
+        emoji,
+        nombres: ids.map((id) => {
+          const u = db.users.find((x) => x.id === id);
+          return u ? u.nombre : 'Usuaria';
+        }),
+      }));
+  }
+  return pub;
+}
+function getHistoria(req, res) {
+  purgarHistoriasExpiradas();
+  const h = db.historias.find((x) => x.id === Number(req.params.id));
+  if (!h) { res.status(404).json({ error: 'Esa historia ya no existe.' }); return null; }
+  if (!Array.isArray(h.vistas)) h.vistas = [];
+  if (!h.reacciones || typeof h.reacciones !== 'object') h.reacciones = {};
+  return h;
 }
 
 /* Subida de la foto o el video de una historia: la misma maquinaria de
@@ -495,7 +533,7 @@ app.get('/api/historias', auth, (req, res) => {
   const lista = db.historias
     .slice()
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
-    .map(historiaPublica);
+    .map((h) => historiaPublica(h, req.user));
   res.json({ historias: lista });
 });
 app.post('/api/historias', auth, (req, res) => {
@@ -519,11 +557,49 @@ app.post('/api/historias', auth, (req, res) => {
       archivo: req.file ? '/uploads/historias/' + req.file.filename : null,
       mime: req.file ? mimeLimpio(req.file.mimetype) : '',
       createdAt: new Date().toISOString(),
+      vistas: [],
+      reacciones: {},
     };
     db.historias.push(historia);
     save();
-    res.json({ historia: historiaPublica(historia) });
+    res.json({ historia: historiaPublica(historia, req.user) });
   });
+});
+/* Vista de una historia: al abrirla se registra quién la vio. La
+   autora no se cuenta a sí misma y cada usuaria cuenta una sola vez.
+   La lista de vistas solo viaja en las respuestas de la autora (ver
+   historiaPublica): nadie más puede saber quién vio qué. */
+app.post('/api/historias/:id/vista', auth, (req, res) => {
+  const h = getHistoria(req, res);
+  if (!h) return;
+  if (h.autorId !== req.user.id && !h.vistas.some((v) => v.userId === req.user.id)) {
+    h.vistas.push({ userId: req.user.id, nombre: req.user.nombre, createdAt: new Date().toISOString() });
+    save();
+  }
+  res.json({ ok: true });
+});
+/* Reacción a una historia: el mismo sistema de los anuncios (emoji
+   validado como un solo grafema, con toggle), con la regla de
+   Instagram de UNA reacción por persona y por historia: reaccionar
+   con otro emoji reemplaza el anterior, y tocar el mismo lo quita. */
+app.post('/api/historias/:id/reaccion', auth, (req, res) => {
+  const h = getHistoria(req, res);
+  if (!h) return;
+  const emoji = String((req.body || {}).emoji || '').trim();
+  if (!emojiValido(emoji)) return res.status(400).json({ error: 'Reacción no válida.' });
+  const yaEstaba = Array.isArray(h.reacciones[emoji]) && h.reacciones[emoji].includes(req.user.id);
+  for (const [e, ids] of Object.entries(h.reacciones)) {
+    if (!Array.isArray(ids)) continue;
+    const limpia = ids.filter((id) => id !== req.user.id);
+    if (limpia.length) h.reacciones[e] = limpia; else delete h.reacciones[e];
+  }
+  if (!yaEstaba) {
+    if (!Array.isArray(h.reacciones[emoji])) h.reacciones[emoji] = [];
+    h.reacciones[emoji].push(req.user.id);
+  }
+  save();
+  const pub = historiaPublica(h, req.user);
+  res.json({ miReaccion: pub.miReaccion, reaccionesDetalle: pub.reaccionesDetalle || null });
 });
 app.delete('/api/historias/:id', auth, (req, res) => {
   const id = Number(req.params.id);
