@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Soporte DFA">
-<link rel="stylesheet" href="/styles.css?v=31">
+<link rel="stylesheet" href="/styles.css?v=32">
 </head>
 <body>
 <header class="topbar">
@@ -99,11 +99,31 @@
     <p class="muted small">Las cosas del día, como en Instagram: se borran solas a las 24 horas.</p>
     <div id="fila-historias" class="fila-historias"></div>
     <div id="form-historia" hidden>
-      <textarea id="historia-texto" rows="2" maxlength="1000" placeholder="Escribe tu historia del día…"></textarea>
+      <!-- v32: dos modos tipo Instagram — foto/video como siempre, o
+           historia de TEXTO con plantilla de fondo. -->
+      <div class="historia-modos">
+        <button type="button" id="historia-modo-media" class="btn btn-primary">📷 Foto o video</button>
+        <button type="button" id="historia-modo-texto" class="btn btn-soft">✍️ Escribir texto</button>
+      </div>
+      <div id="historia-zona-media">
+        <div class="row">
+          <label class="btn btn-soft" for="historia-archivo">🖼️ Elegir foto o video</label>
+          <input type="file" id="historia-archivo" accept="image/*,video/*" hidden>
+          <label class="btn btn-soft" for="historia-camara">📸 Cámara</label>
+          <input type="file" id="historia-camara" accept="image/*" capture="environment" hidden>
+          <span id="historia-archivo-nombre" class="muted small"></span>
+        </div>
+        <textarea id="historia-texto-media" rows="2" maxlength="1000" placeholder="Texto opcional pa' acompañar tu foto o video…"></textarea>
+      </div>
+      <div id="historia-zona-texto" hidden>
+        <textarea id="historia-texto" rows="3" maxlength="1000" placeholder="Escribe tu historia del día…"></textarea>
+        <p class="muted small">Elige el fondo de tu historia:</p>
+        <div id="historia-plantillas" class="historia-plantillas"></div>
+        <div id="historia-preview" class="historia-preview plantilla-dfa-purpura">
+          <span id="historia-preview-texto">Tu texto se va a ver así 🌸</span>
+        </div>
+      </div>
       <div class="row">
-        <label class="btn btn-soft" for="historia-archivo">📷 Foto o video</label>
-        <input type="file" id="historia-archivo" accept="image/*,video/*" hidden>
-        <span id="historia-archivo-nombre" class="muted small"></span>
         <button id="btn-publicar-historia" class="btn btn-primary" type="button">Publicar historia</button>
       </div>
       <p class="error" id="historia-error"></p>
@@ -301,6 +321,11 @@
      sus barritas de progreso arriba y flechas pa' pasar a la anterior
      o la siguiente, como en Instagram. -->
 <div id="visor-historia" class="visor visor-historia" hidden>
+  <!-- v32: capa de fondo de las historias de texto con plantilla
+       (patrón de flores o la marca de agua de la agencia, según la
+       plantilla). La rellena app.js; en las demás historias va
+       oculta y el visor se ve como siempre. -->
+  <div id="vh-fondo" class="vh-fondo" hidden></div>
   <div id="vh-barras" class="vh-barras"></div>
   <button id="vh-cerrar" class="visor-cerrar" type="button" title="Cerrar">✕</button>
   <div class="vh-cabecera">
@@ -317,6 +342,25 @@
   </div>
   <button id="vh-anterior" class="vh-nav vh-prev" type="button" title="Historia anterior">‹</button>
   <button id="vh-siguiente" class="vh-nav vh-next" type="button" title="Historia siguiente">›</button>
+</div>
+
+<!-- Tour de bienvenida (v32): guía paso a paso DENTRO de la pantalla
+     real, solo pa' quien se registra por primera vez. El foco
+     (tour-spot) se pone sobre el elemento de verdad con su sombra
+     gigante oscureciendo el resto, la flecha apunta al elemento y el
+     globito explica en corto, con «Siguiente» y «Saltar». Lo maneja
+     app.js; el servidor guarda tour_visto al terminar o saltar. -->
+<div id="tour" class="tour" hidden>
+  <div id="tour-bloqueo" class="tour-bloqueo"></div>
+  <div id="tour-spot" class="tour-spot" hidden></div>
+  <div id="tour-flecha" class="tour-flecha" hidden>➜</div>
+  <div id="tour-globo" class="tour-globo">
+    <p id="tour-texto" class="tour-texto"></p>
+    <div class="tour-botones">
+      <button id="tour-saltar" class="btn btn-ghost" type="button">Saltar</button>
+      <button id="tour-siguiente" class="btn btn-primary" type="button">Siguiente</button>
+    </div>
+  </div>
 </div>
 
 <!-- Aviso de novedades (v31): al abrir la app tras una actualización
@@ -338,6 +382,6 @@
   <small id="version-pie" class="version-sello"></small>
 </footer>
 
-<script src="/app.js?v=31"></script>
+<script src="/app.js?v=32"></script>
 </body>
 </html>
