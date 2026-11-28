@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
    si un teléfono sirve una carcasa vieja, el sello lo delata (muestra
    la versión vieja o no aparece) y no hay que adivinar si un problema
    visual es caché o un bug real. */
-const APP_VERSION = 'v31';
+const APP_VERSION = 'v32';
 for (const idSello of ['version-pie', 'version-perfil']) {
   const sello = $(idSello);
   if (sello) sello.textContent = 'Soporte DFA · ' + APP_VERSION;
@@ -24,8 +24,8 @@ for (const idSello of ['version-pie', 'version-perfil']) {
 const NOVEDADES = {
   version: APP_VERSION,
   texto: `✨ ¡Tenemos novedades!
-📣 Anuncios: un espacio para los avisos importantes de la agencia. Ahora pueden reaccionar con emojis y comentar debajo de cada anuncio.
-🌸 Historias: la fila de cuadraditos que ven arriba. Ahí pueden subir fotos, videos o texto de su día, y también ver lo que suban las demás. Las historias se borran solas a las 24 horas.`,
+🧭 Guía de bienvenida: las chicas que se registren de ahora en adelante reciben al entrar una guía rápida con flechas que les enseña dónde está cada cosa de la app.
+🌸 Historias con plantillas: al publicar una historia ya pueden elegir «Escribir texto» y poner su texto sobre fondos de colores y plantillas de la agencia, tipo Instagram.`,
 };
 function claveNovedades() {
   return 'sdfa_novedades_' + NOVEDADES.version + '_visto_' + (yo ? yo.id : '');
@@ -39,7 +39,143 @@ function mostrarNovedades() {
 $('btn-novedades-ok').onclick = () => {
   try { localStorage.setItem(claveNovedades(), '1'); } catch (e) { /* si no se puede guardar, se cierra igual */ }
   $('modal-novedades').hidden = true;
+  /* v32: si una cuenta nueva estaba esperando detrás del aviso de
+     novedades, su tour de bienvenida arranca ahora. */
+  quizaIniciarTour();
 };
+/* ---------------- Tour de bienvenida (v32) ----------------
+   Pedido de Mell (28/11/2026): quien se registra POR PRIMERA VEZ
+   recibe una guía paso a paso DENTRO de la pantalla real — no un
+   cartel suelto —: un foco que oscurece todo menos el elemento de
+   verdad, una flecha apuntándole y un globito corto con «Siguiente»
+   y «Saltar». Solo le sale a cuentas nuevas (tour_visto=false, que
+   así nacen en el servidor); las cuentas anteriores traen
+   tour_visto=true por la migración y las administradoras nunca lo
+   ven. Al terminar o saltar se avisa al servidor (POST /api/tour/
+   visto) y no vuelve a salir. Si un elemento no está en pantalla
+   (ej. Anuncios oculto porque aún no hay anuncios), su paso se
+   salta solo. */
+const PASOS_TOUR = [
+  { sel: null, texto: 'Hola, bienvenida 🌸 Este es el área de soporte de Digital Flower Agency. Aquí atendemos tu caso de forma privada. Te enseño rapidito dónde está cada cosa.' },
+  { sel: 'btn-nuevo-caso', texto: 'Aquí puedes crear tus casos. Toca este botón, cuéntanos qué te pasó y por ese chat nos mandas tus capturas, videos y todo lo de tu caso.' },
+  { sel: 'panel-historias', texto: 'Aquí en las Historias puedes publicar cómo va tu día o lo que quieras mostrarle a tus compañeras. Lo que subas se borra solo a las 24 horas.' },
+  { sel: 'panel-anuncios', texto: 'En la parte de Anuncios te van a salir los avisos importantes de la agencia. Ahí puedes reaccionar y comentar, y todas lo pueden ver.' },
+  { sel: null, texto: 'Tu caso es privado: solo tú y la administración lo pueden ver. ¡Ya estás lista!', final: true },
+];
+let tourActivo = false;
+let tourPaso = 0;
+let tourTarget = null;
+let tourEspera = null;
+function tourListo() {
+  return Boolean(yo) && yo.rol !== 'admin' && yo.tour_visto === false && !vistaPrevia;
+}
+function quizaIniciarTour() {
+  if (!tourListo() || tourActivo || tourEspera) return;
+  /* Se espera a que la lista esté pintada (el botón de crear caso
+     visible) y a que el aviso de novedades no esté delante. */
+  let intentos = 0;
+  tourEspera = setInterval(() => {
+    intentos++;
+    if (!tourListo() || tourActivo) { clearInterval(tourEspera); tourEspera = null; return; }
+    const btn = $('btn-nuevo-caso');
+    const listo = $('modal-novedades').hidden && !$('vista-lista').hidden
+      && btn && !btn.hidden && btn.getBoundingClientRect().height > 0;
+    if (listo) { clearInterval(tourEspera); tourEspera = null; iniciarTour(); }
+    else if (intentos > 40) { clearInterval(tourEspera); tourEspera = null; }
+  }, 300);
+}
+function elementoTour(sel) {
+  if (!sel) return null;
+  const el = $(sel);
+  if (!el || el.hidden) return null;
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 ? el : null;
+}
+function iniciarTour() {
+  tourActivo = true;
+  tourPaso = -1;
+  $('tour').hidden = false;
+  tourSiguientePaso();
+}
+function tourSiguientePaso() {
+  tourPaso++;
+  while (tourPaso < PASOS_TOUR.length) {
+    const paso = PASOS_TOUR[tourPaso];
+    if (!paso.sel || elementoTour(paso.sel)) break;
+    tourPaso++;
+  }
+  if (tourPaso >= PASOS_TOUR.length) { terminarTour(); return; }
+  pintarPasoTour();
+}
+function pintarPasoTour() {
+  const paso = PASOS_TOUR[tourPaso];
+  $('tour-texto').textContent = paso.texto;
+  $('tour-siguiente').textContent = paso.final ? 'Empezar' : 'Siguiente';
+  $('tour-saltar').hidden = Boolean(paso.final);
+  tourTarget = paso.sel ? elementoTour(paso.sel) : null;
+  if (tourTarget) {
+    try { tourTarget.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* sin scroll suave */ }
+    posicionarTour();
+    setTimeout(posicionarTour, 400);
+  } else {
+    posicionarTour();
+  }
+}
+function posicionarTour() {
+  if (!tourActivo) return;
+  const spot = $('tour-spot');
+  const flecha = $('tour-flecha');
+  const globo = $('tour-globo');
+  globo.classList.remove('centrada');
+  globo.style.left = ''; globo.style.top = ''; globo.style.transform = '';
+  if (!tourTarget) {
+    spot.hidden = true;
+    flecha.hidden = true;
+    globo.classList.add('centrada');
+    return;
+  }
+  const r = tourTarget.getBoundingClientRect();
+  const pad = 6;
+  spot.hidden = false;
+  spot.style.left = (r.left - pad) + 'px';
+  spot.style.top = (r.top - pad) + 'px';
+  spot.style.width = (r.width + pad * 2) + 'px';
+  spot.style.height = (r.height + pad * 2) + 'px';
+  const gh = globo.offsetHeight || 170;
+  const gw = globo.offsetWidth || 320;
+  const debajo = (window.innerHeight - r.bottom) > gh + 76;
+  globo.style.top = (debajo ? r.bottom + 58 : Math.max(10, r.top - gh - 58)) + 'px';
+  globo.style.left = Math.min(Math.max(10, r.left + r.width / 2 - gw / 2), window.innerWidth - gw - 10) + 'px';
+  flecha.hidden = false;
+  flecha.style.left = Math.min(Math.max(6, r.left + r.width / 2 - 20), window.innerWidth - 46) + 'px';
+  if (debajo) {
+    flecha.style.top = (r.bottom + 9) + 'px';
+    flecha.style.transform = 'rotate(-90deg)'; /* ➜ apuntando hacia arriba, al elemento */
+  } else {
+    flecha.style.top = (r.top - 49) + 'px';
+    flecha.style.transform = 'rotate(90deg)'; /* ➜ apuntando hacia abajo, al elemento */
+  }
+}
+async function terminarTour() {
+  ocultarTour();
+  if (yo) yo.tour_visto = true;
+  try { await api('/api/tour/visto', { method: 'POST', body: '{}' }); }
+  catch (e) { /* si no se pudo guardar, le saldrá de nuevo al entrar */ }
+}
+function ocultarTour() {
+  tourActivo = false;
+  tourTarget = null;
+  if (tourEspera) { clearInterval(tourEspera); tourEspera = null; }
+  const t = $('tour');
+  if (t) t.hidden = true;
+}
+$('tour-siguiente').onclick = () => {
+  if (PASOS_TOUR[tourPaso] && PASOS_TOUR[tourPaso].final) terminarTour();
+  else tourSiguientePaso();
+};
+$('tour-saltar').onclick = () => terminarTour();
+window.addEventListener('resize', () => { if (tourActivo) posicionarTour(); });
+
 const ESTADOS = ['nuevo', 'esperando_evidencia', 'evidencia_completa', 'listos', 'resuelto', 'cerrado'];
 const ESTADO_LABELS = {
   nuevo: 'Nuevo', esperando_evidencia: 'Esperando evidencia', evidencia_completa: 'Evidencia completa',
@@ -150,6 +286,7 @@ function salir() {
   $('panel-historias').hidden = true;
   cerrarVisorHistoria();
   $('modal-novedades').hidden = true;
+  ocultarTour();
   cerrarMenuCaso();
   mostrar('vista-auth');
 }
@@ -214,6 +351,8 @@ function entrar(d) {
   estadoNotif();
   asegurarSuscripcion();
   mostrarNovedades();
+  /* v32: tour de bienvenida pa' cuentas nuevas (tour_visto=false). */
+  quizaIniciarTour();
 }
 $('btn-salir').onclick = salir;
 
@@ -589,7 +728,12 @@ function miniHistoriaHTML(h) {
   if (h.archivo && (h.mime || '').startsWith('video/')) {
     return `<video src="${urlFoto(h.archivo)}" muted playsinline preload="metadata"></video><span class="historia-play">▶</span>`;
   }
+  /* Historia de texto (v32): el cuadradito lleva el fondo de su
+     plantilla y las iniciales de la autora encima. */
   return `<span class="historia-inicial">${esc(inicialesDe(h.autorNombre))}</span>`;
+}
+function claseCuadroHistoria(h) {
+  return h.archivo ? '' : ` plantilla-bg plantilla-${esc(h.plantilla || 'dfa-purpura')}`;
 }
 async function cargarHistorias() {
   if (!yo) return;
@@ -603,7 +747,7 @@ async function cargarHistorias() {
         <span class="historia-nombre">Tu historia</span>
       </button>` + historias.map((h, i) => `
       <button type="button" class="historia-item" data-historia="${i}" title="Historia de ${esc(h.autorNombre || '')}">
-        <span class="historia-cuadro">${miniHistoriaHTML(h)}</span>
+        <span class="historia-cuadro${claseCuadroHistoria(h)}">${miniHistoriaHTML(h)}</span>
         <span class="historia-nombre">${esc((h.autorNombre || '').split(' ')[0])}</span>
       </button>`).join('');
     $('btn-nueva-historia').onclick = () => { $('form-historia').hidden = !$('form-historia').hidden; };
@@ -612,25 +756,84 @@ async function cargarHistorias() {
     }
   } catch (e) { /* si las historias fallan, la lista de casos sigue */ }
 }
-$('historia-archivo').onchange = () => {
-  const f = $('historia-archivo').files[0];
+/* ---------------- Historias de texto con plantillas (v32) ----------------
+   Tipo Instagram: al crear una historia se elige entre «Foto o video»
+   (como siempre, con opción de cámara donde el aparato la ofrece) y
+   «Escribir texto», que publica el texto sobre una plantilla de
+   fondo: colores sólidos/degradados y tres plantillas de la agencia
+   hechas con CSS. La lista de ids debe coincidir con la del servidor
+   (PLANTILLAS_HISTORIA en server.js), que es quien valida. */
+const PLANTILLAS_HISTORIA = [
+  { id: 'purpura', nombre: 'Púrpura' },
+  { id: 'rosado', nombre: 'Rosado' },
+  { id: 'malva', nombre: 'Malva' },
+  { id: 'azul', nombre: 'Azul' },
+  { id: 'verde', nombre: 'Verde' },
+  { id: 'anaranjado', nombre: 'Anaranjado' },
+  { id: 'negro', nombre: 'Negro' },
+  { id: 'dfa-malva-flores', nombre: 'Malva con flores rosadas 🌸' },
+  { id: 'dfa-purpura', nombre: 'Púrpura Digital Flower 🌸' },
+  { id: 'dfa-rosado-flores', nombre: 'Rosado suave con flores 🌸' },
+];
+let historiaModo = 'media';
+let plantillaSel = 'dfa-purpura';
+function pintarPlantillas() {
+  $('historia-plantillas').innerHTML = PLANTILLAS_HISTORIA.map((p) =>
+    `<button type="button" class="plantilla-chip plantilla-${p.id}${p.id === plantillaSel ? ' sel' : ''}" data-plantilla="${p.id}" title="${esc(p.nombre)}" aria-label="${esc(p.nombre)}"></button>`).join('');
+  for (const b of $('historia-plantillas').querySelectorAll('[data-plantilla]')) {
+    b.onclick = () => { plantillaSel = b.dataset.plantilla; pintarPlantillas(); pintarPreviewHistoria(); };
+  }
+}
+function pintarPreviewHistoria() {
+  const prev = $('historia-preview');
+  prev.className = 'historia-preview plantilla-' + plantillaSel;
+  const t = $('historia-texto').value.trim();
+  $('historia-preview-texto').textContent = t || 'Tu texto se va a ver así 🌸';
+}
+function ponerModoHistoria(modo) {
+  historiaModo = modo;
+  $('historia-zona-media').hidden = modo !== 'media';
+  $('historia-zona-texto').hidden = modo !== 'texto';
+  $('historia-modo-media').className = 'btn ' + (modo === 'media' ? 'btn-primary' : 'btn-soft');
+  $('historia-modo-texto').className = 'btn ' + (modo === 'texto' ? 'btn-primary' : 'btn-soft');
+  if (modo === 'texto') { pintarPlantillas(); pintarPreviewHistoria(); }
+}
+$('historia-modo-media').onclick = () => ponerModoHistoria('media');
+$('historia-modo-texto').onclick = () => ponerModoHistoria('texto');
+$('historia-texto').addEventListener('input', pintarPreviewHistoria);
+function archivoHistoriaElegido() {
+  return $('historia-archivo').files[0] || $('historia-camara').files[0] || null;
+}
+function nombreArchivoHistoria() {
+  const f = archivoHistoriaElegido();
   $('historia-archivo-nombre').textContent = f ? f.name : '';
-};
+}
+$('historia-archivo').onchange = () => { $('historia-camara').value = ''; nombreArchivoHistoria(); };
+$('historia-camara').onchange = () => { $('historia-archivo').value = ''; nombreArchivoHistoria(); };
 $('btn-publicar-historia').onclick = async () => {
   if (bloqueadoPorPreview()) return;
-  const texto = $('historia-texto').value.trim();
-  const f = $('historia-archivo').files[0];
   $('historia-error').textContent = '';
-  if (!texto && !f) { $('historia-error').textContent = 'Escribe algo o adjunta una foto o un video.'; return; }
   const fd = new FormData();
-  fd.append('texto', texto);
-  if (f) fd.append('file', f);
+  if (historiaModo === 'texto') {
+    const texto = $('historia-texto').value.trim();
+    if (!texto) { $('historia-error').textContent = 'Escribe algo pa’ tu historia de texto.'; return; }
+    fd.append('texto', texto);
+    fd.append('plantilla', plantillaSel);
+  } else {
+    const texto = $('historia-texto-media').value.trim();
+    const f = archivoHistoriaElegido();
+    if (!texto && !f) { $('historia-error').textContent = 'Escribe algo o adjunta una foto o un video.'; return; }
+    fd.append('texto', texto);
+    if (f) fd.append('file', f);
+  }
   try {
     const r = await fetch('/api/historias', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fd });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || 'No se pudo publicar la historia.');
     $('historia-texto').value = '';
+    $('historia-texto-media').value = '';
     $('historia-archivo').value = '';
+    $('historia-camara').value = '';
     $('historia-archivo-nombre').textContent = '';
     $('form-historia').hidden = true;
     cargarHistorias();
@@ -710,6 +913,27 @@ function pintarHistoria() {
     vid.hidden = false;
     vid.play().catch(() => { /* si el teléfono no lo auto-reproduce, quedan los controles */ });
   }
+  /* v32: historia de texto con plantilla — el visor entero toma el
+     fondo de su plantilla y, en las de la agencia, la capa decorativa
+     (flores 🌸 o la marca de agua «Digital Flower Agency»). En las
+     historias con foto o video el visor se queda oscuro como siempre. */
+  const visor = $('visor-historia');
+  for (const p of PLANTILLAS_HISTORIA) visor.classList.remove('plantilla-' + p.id);
+  visor.classList.remove('con-plantilla');
+  const fondo = $('vh-fondo');
+  fondo.hidden = true; fondo.textContent = ''; fondo.classList.remove('marca');
+  if (!h.archivo) {
+    const pl = h.plantilla || 'dfa-purpura';
+    visor.classList.add('con-plantilla', 'plantilla-' + pl);
+    if (pl === 'dfa-malva-flores' || pl === 'dfa-rosado-flores') {
+      fondo.textContent = '🌸 '.repeat(70);
+      fondo.hidden = false;
+    } else if (pl === 'dfa-purpura') {
+      fondo.textContent = '🌸 Digital Flower Agency · '.repeat(14);
+      fondo.classList.add('marca');
+      fondo.hidden = false;
+    }
+  }
   txt.classList.toggle('solo', !h.archivo);
   if (h.texto) { txt.textContent = h.texto; txt.hidden = false; }
   else { txt.hidden = true; txt.textContent = ''; }
@@ -733,7 +957,14 @@ function abrirVisorHistoria(i) {
 }
 function cerrarVisorHistoria() {
   const v = $('visor-historia');
-  if (v) v.hidden = true;
+  if (v) {
+    v.hidden = true;
+    /* Sin restos de la plantilla de la historia anterior. */
+    v.classList.remove('con-plantilla');
+    for (const p of PLANTILLAS_HISTORIA) v.classList.remove('plantilla-' + p.id);
+    const fondo = $('vh-fondo');
+    if (fondo) { fondo.hidden = true; fondo.textContent = ''; }
+  }
   detenerVideoHistoria();
 }
 $('vh-cerrar').onclick = cerrarVisorHistoria;
