@@ -637,7 +637,50 @@ $('btn-publicar-historia').onclick = async () => {
   } catch (e) { $('historia-error').textContent = e.message; }
 };
 /* Visor de historias a pantalla completa, con barritas de progreso
-   arriba y flechas pa' pasar de una a otra, como en Instagram. */
+   arriba y flechas pa' pasar de una a otra, como en Instagram.
+   Al abrir una historia se registra la vista (el servidor la guarda;
+   SOLO la autora ve quién vio la suya). Debajo va la barra de
+   reacciones: una reacción por persona y por historia, con toggle,
+   como en Instagram; la autora ve además el detalle de reacciones
+   y la lista de vistas de SU historia. */
+const EMOJIS_HISTORIA = ['❤️', '😂', '😊', '😮', '😢', '🙏', '👍'];
+const vistasRegistradas = new Set();
+function registrarVistaHistoria(h) {
+  if (!h || vistasRegistradas.has(h.id)) return;
+  vistasRegistradas.add(h.id);
+  api(`/api/historias/${h.id}/vista`, { method: 'POST', body: '{}' }).catch(() => { /* la vista es un extra */ });
+}
+function reaccionesHistoriaHTML(h) {
+  return EMOJIS_HISTORIA.map((e) =>
+    `<button type="button" class="vh-reacc${h.miReaccion === e ? ' mia' : ''}" data-reacc-historia="${e}" title="Reaccionar con ${e}">${e}</button>`).join('');
+}
+function vistasHistoriaHTML(h) {
+  /* Este bloque solo se pinta cuando el servidor mandó las vistas,
+     y eso solo pasa si quien mira es la autora de la historia. */
+  if (!Array.isArray(h.vistas)) return '';
+  const vistas = h.vistas.length
+    ? `<p class="vh-vistas-titulo">👁 Visto por ${h.vistas.length}:</p>` +
+      h.vistas.map((v) => `<span class="vh-vista">${avatarHTML(v.nombre, v.foto, 'avatar-msg')} ${esc(v.nombre)}</span>`).join('')
+    : '<p class="vh-vistas-titulo">👁 Todavía nadie la ha visto.</p>';
+  const reacc = (h.reaccionesDetalle || []).length
+    ? `<p class="vh-vistas-titulo">Reacciones:</p>` +
+      h.reaccionesDetalle.map((r) => `<p class="vh-reacc-detalle">${r.emoji} ${esc(r.nombres.join(', '))}</p>`).join('')
+    : '';
+  return vistas + reacc;
+}
+async function enviarReaccionHistoria(emoji) {
+  const h = historiasCache[historiaIdx];
+  if (!h || bloqueadoPorPreview()) return;
+  try {
+    const d = await api(`/api/historias/${h.id}/reaccion`, { method: 'POST', body: JSON.stringify({ emoji }) });
+    h.miReaccion = d.miReaccion;
+    if (d.reaccionesDetalle) h.reaccionesDetalle = d.reaccionesDetalle;
+    $('vh-reacciones').innerHTML = reaccionesHistoriaHTML(h);
+    const bloque = vistasHistoriaHTML(h);
+    $('vh-vistas').innerHTML = bloque;
+    $('vh-vistas').hidden = !bloque;
+  } catch (e) { alert(e.message); }
+}
 function detenerVideoHistoria() {
   const vid = $('vh-video');
   if (!vid) return;
@@ -673,6 +716,14 @@ function pintarHistoria() {
   $('vh-borrar').hidden = !(yo && (yo.rol === 'admin' || h.autorId === yo.id));
   $('vh-anterior').hidden = historiaIdx <= 0;
   $('vh-siguiente').hidden = historiaIdx >= historiasCache.length - 1;
+  registrarVistaHistoria(h);
+  $('vh-reacciones').innerHTML = reaccionesHistoriaHTML(h);
+  for (const b of $('vh-reacciones').querySelectorAll('[data-reacc-historia]')) {
+    b.onclick = () => enviarReaccionHistoria(b.dataset.reaccHistoria);
+  }
+  const bloqueVistas = vistasHistoriaHTML(h);
+  $('vh-vistas').innerHTML = bloqueVistas;
+  $('vh-vistas').hidden = !bloqueVistas;
 }
 function abrirVisorHistoria(i) {
   if (!historiasCache.length) return;
