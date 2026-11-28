@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Soporte DFA">
-<link rel="stylesheet" href="/styles.css?v=30">
+<link rel="stylesheet" href="/styles.css?v=31">
 </head>
 <body>
 <header class="topbar">
@@ -93,6 +93,21 @@
     <p class="muted small">Busca a la creadora por su nombre o su @ de TikTok y toca <strong>Escribir</strong> pa' abrir una conversación directa con ella, sin esperar a que ella abra un caso. Tu mensaje le llega con notificación a su teléfono si las tiene activadas.</p>
     <input type="search" id="buscar-creadora" placeholder="Buscar por nombre o @ de TikTok…">
     <div id="lista-creadoras" class="lista-usuarias"></div>
+  </section>
+  <section id="panel-historias" class="card" hidden>
+    <h3>🌸 Historias</h3>
+    <p class="muted small">Las cosas del día, como en Instagram: se borran solas a las 24 horas.</p>
+    <div id="fila-historias" class="fila-historias"></div>
+    <div id="form-historia" hidden>
+      <textarea id="historia-texto" rows="2" maxlength="1000" placeholder="Escribe tu historia del día…"></textarea>
+      <div class="row">
+        <label class="btn btn-soft" for="historia-archivo">📷 Foto o video</label>
+        <input type="file" id="historia-archivo" accept="image/*,video/*" hidden>
+        <span id="historia-archivo-nombre" class="muted small"></span>
+        <button id="btn-publicar-historia" class="btn btn-primary" type="button">Publicar historia</button>
+      </div>
+      <p class="error" id="historia-error"></p>
+    </div>
   </section>
   <section id="panel-anuncios" class="card" hidden>
     <h3>📣 Anuncios</h3>
@@ -281,6 +296,36 @@
   <img id="visor-img" alt="foto">
 </div>
 
+<!-- Visor de historias a pantalla completa (v31): al tocar un
+     cuadradito de la fila de Historias se abre aquí la historia, con
+     sus barritas de progreso arriba y flechas pa' pasar a la anterior
+     o la siguiente, como en Instagram. -->
+<div id="visor-historia" class="visor visor-historia" hidden>
+  <div id="vh-barras" class="vh-barras"></div>
+  <button id="vh-cerrar" class="visor-cerrar" type="button" title="Cerrar">✕</button>
+  <div class="vh-cabecera">
+    <span id="vh-avatar" class="avatar"></span>
+    <span class="vh-quien"><strong id="vh-nombre"></strong> <span id="vh-hora" class="vh-hora"></span></span>
+    <button id="vh-borrar" class="btn btn-ghost vh-borrar" type="button" title="Borrar historia" hidden>🗑️ Borrar</button>
+  </div>
+  <img id="vh-img" alt="historia" hidden>
+  <video id="vh-video" controls playsinline hidden></video>
+  <p id="vh-texto" class="vh-texto" hidden></p>
+  <button id="vh-anterior" class="vh-nav vh-prev" type="button" title="Historia anterior">‹</button>
+  <button id="vh-siguiente" class="vh-nav vh-next" type="button" title="Historia siguiente">›</button>
+</div>
+
+<!-- Aviso de novedades (v31): al abrir la app tras una actualización
+     le sale a CADA usuaria, una sola vez por versión, qué hay de
+     nuevo. El texto y la versión del aviso viven en app.js (constante
+     NOVEDADES): en futuras versiones solo se cambian ahí. -->
+<div id="modal-novedades" class="modal-novedades" hidden>
+  <div class="novedades-card">
+    <div id="novedades-texto" class="novedades-texto"></div>
+    <button id="btn-novedades-ok" class="btn btn-primary" type="button">Entendido</button>
+  </div>
+</div>
+
 <footer class="pie">
   <small>🌸 Soporte Digital Flower Agency · Tu caso es privado: nadie ve el chat de nadie.</small>
   <!-- Sello de versión: lo rellena app.js con la constante APP_VERSION.
@@ -289,6 +334,6 @@
   <small id="version-pie" class="version-sello"></small>
 </footer>
 
-<script src="/app.js?v=30"></script>
+<script src="/app.js?v=31"></script>
 </body>
 </html>
