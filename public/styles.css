@@ -609,6 +609,103 @@ button.reaccion{font:inherit;cursor:pointer}
 }
 .novedades-texto{font-size:16px;line-height:1.55;color:var(--texto)}
 .novedades-card .btn{align-self:stretch}
+/* Plantillas de las historias de texto (v32): fondos hechos solo con
+   CSS (degradados y patrones radiales), sin imágenes externas. Las
+   mismas clases pintan el fondo en el visor a pantalla completa, en
+   la vista previa del formulario, en los chips pa' elegir y en el
+   cuadradito de la fila. El texto va en blanco con sombra, salvo en
+   la plantilla clara de rosado con flores, donde va en púrpura. */
+.plantilla-purpura{background:linear-gradient(160deg,#9b4bc4,#5b1476)}
+.plantilla-rosado{background:linear-gradient(160deg,#f06ba7,#c2185b)}
+.plantilla-malva{background:linear-gradient(160deg,#c39bd3,#8e5ea2)}
+.plantilla-azul{background:linear-gradient(160deg,#4f9dd8,#1b4f9c)}
+.plantilla-verde{background:linear-gradient(160deg,#3dbb7a,#0e6e4e)}
+.plantilla-anaranjado{background:linear-gradient(160deg,#ff9d4d,#e05e00)}
+.plantilla-negro{background:linear-gradient(160deg,#3a3a44,#0a0a0e)}
+.plantilla-dfa-purpura{background:linear-gradient(160deg,#9b4bc4,#751d95 55%,#4a0e63)}
+.plantilla-dfa-malva-flores{
+  background-color:#a678c9;
+  background-image:
+    radial-gradient(circle at 26px 22px,rgba(247,168,196,.95) 0 7px,transparent 8px),
+    radial-gradient(circle at 38px 30px,rgba(247,168,196,.95) 0 7px,transparent 8px),
+    radial-gradient(circle at 30px 40px,rgba(247,168,196,.95) 0 7px,transparent 8px),
+    radial-gradient(circle at 32px 31px,rgba(255,230,242,.95) 0 3.5px,transparent 4.5px),
+    radial-gradient(circle at 72px 74px,rgba(247,168,196,.8) 0 6px,transparent 7px),
+    radial-gradient(circle at 82px 81px,rgba(247,168,196,.8) 0 6px,transparent 7px),
+    radial-gradient(circle at 75px 89px,rgba(247,168,196,.8) 0 6px,transparent 7px),
+    radial-gradient(circle at 76px 81px,rgba(255,230,242,.9) 0 3px,transparent 4px);
+  background-size:96px 96px;
+}
+.plantilla-dfa-rosado-flores{
+  background-color:#f4c3da;
+  background-image:
+    radial-gradient(circle at 26px 22px,rgba(155,75,196,.75) 0 7px,transparent 8px),
+    radial-gradient(circle at 38px 30px,rgba(155,75,196,.75) 0 7px,transparent 8px),
+    radial-gradient(circle at 30px 40px,rgba(155,75,196,.75) 0 7px,transparent 8px),
+    radial-gradient(circle at 32px 31px,rgba(255,255,255,.95) 0 3.5px,transparent 4.5px),
+    radial-gradient(circle at 72px 74px,rgba(255,255,255,.85) 0 6px,transparent 7px),
+    radial-gradient(circle at 82px 81px,rgba(255,255,255,.85) 0 6px,transparent 7px),
+    radial-gradient(circle at 75px 89px,rgba(255,255,255,.85) 0 6px,transparent 7px),
+    radial-gradient(circle at 76px 81px,rgba(155,75,196,.8) 0 3px,transparent 4px);
+  background-size:96px 96px;
+}
+/* Formulario de historia v32: selector de modo, chips de plantilla
+   y vista previa de cómo se va a ver la historia de texto. */
+.historia-modos{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+#historia-zona-media textarea,#historia-zona-texto textarea{margin-top:10px}
+.historia-plantillas{display:flex;gap:9px;flex-wrap:wrap;margin:4px 0 12px}
+.plantilla-chip{
+  width:46px;height:46px;border-radius:14px;cursor:pointer;padding:0;flex:none;
+  border:2px solid rgba(255,255,255,.25);box-shadow:var(--sombra);
+}
+.plantilla-chip.sel{border-color:#fff;outline:3px solid var(--rosa);outline-offset:1px}
+.historia-preview{
+  border-radius:16px;min-height:150px;display:flex;align-items:center;justify-content:center;
+  padding:20px 16px;text-align:center;box-shadow:var(--sombra);overflow:hidden;position:relative;
+}
+.historia-preview span{
+  color:#fff;font-size:21px;font-weight:600;line-height:1.4;white-space:pre-wrap;word-break:break-word;
+  text-shadow:0 1px 10px rgba(30,0,50,.45);position:relative;z-index:1;
+}
+.historia-preview.plantilla-dfa-rosado-flores span{color:#5b1476;text-shadow:none}
+/* Fondo decorativo del visor en las historias de texto con plantilla
+   de la agencia: capa de 🌸 (flores) o de la marca «Digital Flower
+   Agency» repetida, suave, detrás del contenido. */
+.vh-fondo{
+  position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;
+  padding:14px;font-size:32px;line-height:1.5;opacity:.30;color:#fff;word-break:break-all;
+}
+.vh-fondo.marca{font-size:19px;font-weight:700;letter-spacing:.5px;line-height:2.1;opacity:.22}
+/* El contenido del visor va POR ENCIMA de esa capa decorativa. */
+.visor-historia .vh-texto,.visor-historia .vh-pie,.visor-historia>img,.visor-historia>video{position:relative;z-index:1}
+.visor-historia.con-plantilla .vh-texto{text-shadow:0 1px 10px rgba(30,0,50,.45)}
+.visor-historia.plantilla-dfa-rosado-flores .vh-texto{color:#5b1476;text-shadow:none}
+.visor-historia.plantilla-dfa-rosado-flores .vh-cabecera{text-shadow:0 1px 6px rgba(255,255,255,.6)}
+/* Tour de bienvenida (v32): el foco lleva una sombra gigante que
+   oscurece TODO menos el elemento real resaltado; la flecha se
+   coloca entre el elemento y el globito, apuntando al elemento; el
+   globito es una tarjeta de la app con su texto corto y los botones
+   «Saltar» / «Siguiente» (o «Empezar» al final). */
+.tour{position:fixed;inset:0;z-index:130}
+.tour-bloqueo{position:absolute;inset:0;z-index:1}
+.tour-spot{
+  position:fixed;z-index:2;pointer-events:none;border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(14,6,22,.80),0 0 0 3px var(--rosa);
+  transition:top .25s ease,left .25s ease,width .25s ease,height .25s ease;
+}
+.tour-flecha{
+  position:fixed;z-index:3;pointer-events:none;font-size:40px;line-height:1;color:var(--rosa);
+  text-shadow:0 2px 10px rgba(0,0,0,.6);transition:top .25s ease,left .25s ease;
+}
+.tour-globo{
+  position:fixed;z-index:4;width:min(330px,88vw);
+  background:var(--tarjeta);border:1px solid var(--borde);border-radius:var(--radio);
+  box-shadow:var(--sombra);padding:18px;display:flex;flex-direction:column;gap:14px;
+}
+.tour-globo.centrada{left:50%;top:50%;transform:translate(-50%,-50%)}
+.tour-texto{margin:0;font-size:16px;line-height:1.55;color:var(--texto)}
+.tour-botones{display:flex;gap:10px;justify-content:space-between}
+.tour-botones .btn-primary{flex:1}
 .grabando{display:flex;align-items:center;gap:12px;color:var(--grave);font-size:14px;margin:8px 2px 0}
 .grabando[hidden]{display:none}
 .grabando #grabando-tiempo{flex:1;text-align:center;font-variant-numeric:tabular-nums}
