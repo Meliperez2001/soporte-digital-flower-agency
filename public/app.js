@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
    si un teléfono sirve una carcasa vieja, el sello lo delata (muestra
    la versión vieja o no aparece) y no hay que adivinar si un problema
    visual es caché o un bug real. */
-const APP_VERSION = 'v33';
+const APP_VERSION = 'v34';
 for (const idSello of ['version-pie', 'version-perfil']) {
   const sello = $(idSello);
   if (sello) sello.textContent = 'Soporte DFA · ' + APP_VERSION;
@@ -24,7 +24,7 @@ for (const idSello of ['version-pie', 'version-perfil']) {
 const NOVEDADES = {
   version: APP_VERSION,
   texto: `✨ ¡Tenemos novedades!
-👀 Historias con vista previa: ahora desde la fila ya se ve una vista previa difuminada del contenido de cada historia, tipo WhatsApp. Al tocarla, por dentro se sigue viendo nítida como siempre.`,
+⬇️ Ahora las imágenes de los casos tienen botón para descargarlas: toca una foto para verla grande y luego el botón «⬇️ Descargar» para guardarla en tu teléfono.`,
 };
 function claveNovedades() {
   return 'sdfa_novedades_' + NOVEDADES.version + '_visto_' + (yo ? yo.id : '');
@@ -956,6 +956,8 @@ function pintarHistoria() {
   if (h.texto) { txt.textContent = h.texto; txt.hidden = false; }
   else { txt.hidden = true; txt.textContent = ''; }
   $('vh-borrar').hidden = !(yo && (yo.rol === 'admin' || h.autorId === yo.id));
+  /* v34: el botón de descargar solo sale en historias de foto. */
+  $('vh-descargar').hidden = !(h.archivo && (h.mime || '').startsWith('image/'));
   $('vh-anterior').hidden = historiaIdx <= 0;
   $('vh-siguiente').hidden = historiaIdx >= historiasCache.length - 1;
   registrarVistaHistoria(h);
@@ -986,6 +988,10 @@ function cerrarVisorHistoria() {
   detenerVideoHistoria();
 }
 $('vh-cerrar').onclick = cerrarVisorHistoria;
+$('vh-descargar').onclick = () => {
+  const h = historiasCache[historiaIdx];
+  if (h && h.archivo) descargarImagen(urlFoto(h.archivo));
+};
 $('vh-anterior').onclick = () => { if (historiaIdx > 0) { historiaIdx--; pintarHistoria(); } };
 $('vh-siguiente').onclick = () => { if (historiaIdx < historiasCache.length - 1) { historiaIdx++; pintarHistoria(); } };
 $('vh-borrar').onclick = async () => {
@@ -1365,9 +1371,11 @@ async function cargarMensajes(bajar) {
    fondo la cierra. Antes la foto era un enlace que abría el archivo
    suelto fuera del chat, en una vista pequeña donde había que mover
    la imagen por dentro de un cuadrito. */
+let visorUrl = '';
 function abrirVisor(url) {
   const visor = $('visor-foto');
   $('visor-img').src = url;
+  visorUrl = url;
   visor.classList.remove('zoom');
   visor.hidden = false;
 }
@@ -1375,8 +1383,36 @@ function cerrarVisor() {
   $('visor-foto').hidden = true;
   $('visor-foto').classList.remove('zoom');
   $('visor-img').removeAttribute('src');
+  visorUrl = '';
+}
+/* v34 (pedido de Mell, 29/11/2026): descargar la imagen que se está
+   viendo al dispositivo. Se trae como blob y se baja con un enlace
+   <a download> (así la PWA instalada la guarda de verdad en el
+   teléfono, incluido iOS); si el blob falla por lo que sea, se abre
+   la imagen directamente como respaldo. La URL ya trae el token de
+   sesión en el query, así que el fetch va autenticado igual que la
+   vista. El nombre de archivo sale del propio nombre del adjunto. */
+async function descargarImagen(url) {
+  if (!url) return;
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('sin respuesta');
+    const blob = await r.blob();
+    let nombre = (url.split('?')[0].split('/').pop() || 'foto').trim();
+    if (!nombre.includes('.')) nombre += '.jpg';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = nombre;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch (e) {
+    window.open(url, '_blank');
+  }
 }
 $('visor-cerrar').onclick = cerrarVisor;
+$('visor-descargar').onclick = (e) => { e.stopPropagation(); descargarImagen(visorUrl); };
 $('visor-foto').addEventListener('click', (e) => { if (e.target === e.currentTarget) cerrarVisor(); });
 $('visor-img').addEventListener('dblclick', () => $('visor-foto').classList.toggle('zoom'));
 $('chat-mensajes').addEventListener('click', (e) => {
