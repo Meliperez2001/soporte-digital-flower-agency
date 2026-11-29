@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Soporte DFA">
-<link rel="stylesheet" href="/styles.css?v=33">
+<link rel="stylesheet" href="/styles.css?v=34">
 </head>
 <body>
 <header class="topbar">
@@ -314,6 +314,9 @@
 <div id="visor-foto" class="visor" hidden>
   <button id="visor-cerrar" class="visor-cerrar" type="button" title="Cerrar">✕</button>
   <img id="visor-img" alt="foto">
+  <!-- v34: botón pa' descargar la foto al teléfono (pedido de Mell,
+       29/11/2026: no podía guardar las fotos de evidencia de los casos). -->
+  <button id="visor-descargar" class="visor-descargar" type="button">⬇️ Descargar</button>
 </div>
 
 <!-- Visor de historias a pantalla completa (v31): al tocar un
@@ -337,6 +340,10 @@
   <video id="vh-video" controls playsinline hidden></video>
   <p id="vh-texto" class="vh-texto" hidden></p>
   <div class="vh-pie">
+    <!-- v34: en las historias de foto también se puede descargar la
+         imagen, con el mismo botón de los casos. Lo muestra app.js
+         solo cuando la historia actual es una foto. -->
+    <button id="vh-descargar" class="vh-descargar" type="button" hidden>⬇️ Descargar</button>
     <div id="vh-reacciones" class="vh-reacciones"></div>
     <div id="vh-vistas" class="vh-vistas" hidden></div>
   </div>
@@ -382,6 +389,6 @@
   <small id="version-pie" class="version-sello"></small>
 </footer>
 
-<script src="/app.js?v=33"></script>
+<script src="/app.js?v=34"></script>
 </body>
 </html>
