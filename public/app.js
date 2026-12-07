@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
    si un teléfono sirve una carcasa vieja, el sello lo delata (muestra
    la versión vieja o no aparece) y no hay que adivinar si un problema
    visual es caché o un bug real. */
-const APP_VERSION = 'v35';
+const APP_VERSION = 'v36';
 for (const idSello of ['version-pie', 'version-perfil']) {
   const sello = $(idSello);
   if (sello) sello.textContent = 'Soporte DFA · ' + APP_VERSION;
@@ -24,7 +24,8 @@ for (const idSello of ['version-pie', 'version-perfil']) {
 const NOVEDADES = {
   version: APP_VERSION,
   texto: `✨ ¡Tenemos novedades!
-🗂️ Organizamos mejor la lista de casos: los casos cerrados ahora viven solo en su sección de Cerrados, para que la lista principal quede limpia con los casos activos.`,
+📋 Ahora copiar un mensaje es más fácil: toca un mensaje de texto y se copia automáticamente, sin tener que seleccionar nada.
+🗂️ Y organizamos la lista de casos: los cerrados viven solo en su sección de Cerrados, para que la lista principal quede limpia.`,
 };
 function claveNovedades() {
   return 'sdfa_novedades_' + NOVEDADES.version + '_visto_' + (yo ? yo.id : '');
@@ -1776,6 +1777,48 @@ cajaChat.addEventListener('click', (e) => {
   e.stopPropagation();
   const r = b.getBoundingClientRect();
   abrirMenuMsg(mensajesPorId.get(Number(b.dataset.opcionesMsg)), r.left, r.bottom + 4);
+});
+/* v36 (pedido de Mell, 07/12/2026): clic izquierdo sobre un mensaje de
+   texto lo copia automáticamente, sin tener que arrastrar pa'
+   seleccionar y darle copiar. No copia si el clic fue en el botón ⋮,
+   un enlace, una foto, un audio/video o una reacción, ni si la persona
+   alcanzó a seleccionar texto arrastrando (eso se respeta tal cual). */
+let toastCopiado = null;
+let timerToastCopiado = null;
+function avisoCopiado() {
+  if (!toastCopiado) {
+    toastCopiado = document.createElement('div');
+    toastCopiado.className = 'toast-copiado';
+    toastCopiado.textContent = '✓ Mensaje copiado';
+    document.body.appendChild(toastCopiado);
+  }
+  toastCopiado.classList.add('visible');
+  clearTimeout(timerToastCopiado);
+  timerToastCopiado = setTimeout(() => toastCopiado.classList.remove('visible'), 1400);
+}
+cajaChat.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-opciones-msg], a, img, video, audio, .reacciones')) return;
+  const sel = window.getSelection && window.getSelection();
+  if (sel && String(sel).length > 0) return;
+  const fila = e.target.closest('.msg-row');
+  if (!fila) return;
+  const m = mensajesPorId.get(Number(fila.dataset.id));
+  if (!m || m.tipo !== 'texto' || !m.texto) return;
+  let copiado = false;
+  try {
+    await navigator.clipboard.writeText(m.texto);
+    copiado = true;
+  } catch (err) {
+    const ta = document.createElement('textarea');
+    ta.value = m.texto;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { copiado = document.execCommand('copy'); } catch (e2) { copiado = false; }
+    ta.remove();
+  }
+  if (copiado) avisoCopiado();
 });
 /* Clic derecho (computadora) sobre un mensaje: menú de opciones */
 cajaChat.addEventListener('contextmenu', (e) => {
