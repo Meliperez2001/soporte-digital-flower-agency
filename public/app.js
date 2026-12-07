@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
    si un teléfono sirve una carcasa vieja, el sello lo delata (muestra
    la versión vieja o no aparece) y no hay que adivinar si un problema
    visual es caché o un bug real. */
-const APP_VERSION = 'v34';
+const APP_VERSION = 'v35';
 for (const idSello of ['version-pie', 'version-perfil']) {
   const sello = $(idSello);
   if (sello) sello.textContent = 'Soporte DFA · ' + APP_VERSION;
@@ -24,7 +24,7 @@ for (const idSello of ['version-pie', 'version-perfil']) {
 const NOVEDADES = {
   version: APP_VERSION,
   texto: `✨ ¡Tenemos novedades!
-⬇️ Ahora las imágenes de los casos tienen botón para descargarlas: toca una foto para verla grande y luego el botón «⬇️ Descargar» para guardarla en tu teléfono.`,
+🗂️ Organizamos mejor la lista de casos: los casos cerrados ahora viven solo en su sección de Cerrados, para que la lista principal quede limpia con los casos activos.`,
 };
 function claveNovedades() {
   return 'sdfa_novedades_' + NOVEDADES.version + '_visto_' + (yo ? yo.id : '');
@@ -1035,7 +1035,10 @@ async function cargarLista() {
         b.onclick = () => { filtroEstado = b.dataset.f; cargarLista(); };
       }
     }
-    const visibles = filtroEstado === 'todos' ? casos : casos.filter((c) => c.estado === filtroEstado);
+    /* v35 (pedido de Mell, 07/12/2026): en «Todos» NO salen los casos
+       cerrados — le descoordinaban la lista mezclados con los activos.
+       Los cerrados no se borran: viven en su filtro «Cerrado». */
+    const visibles = filtroEstado === 'todos' ? casos.filter((c) => c.estado !== 'cerrado') : casos.filter((c) => c.estado === filtroEstado);
     $('lista-vacia').hidden = visibles.length > 0;
     $('lista-casos').innerHTML = visibles.map((c) => {
       const sinLeer = yo.rol === 'admin' ? c.sinLeerAdmin : c.sinLeerCreadora;
