@@ -817,3 +817,7 @@ h1,h2,h3{color:#e9d7f8}
 /* Enlaces tocables dentro de los mensajes del chat (v27). */
 .msg a.link-msg{color:inherit;text-decoration:underline;text-underline-offset:2px;word-break:break-all}
 .msg.ajeno a.link-msg{color:var(--purpura-oscuro)}
+
+/* Aviso flotante de «mensaje copiado» al hacer clic en un mensaje (v36). */
+.toast-copiado{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(8px);background:var(--purpura-oscuro);color:#fff;padding:8px 16px;border-radius:999px;font-size:14px;z-index:60;opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease}
+.toast-copiado.visible{opacity:1;transform:translateX(-50%) translateY(0)}
