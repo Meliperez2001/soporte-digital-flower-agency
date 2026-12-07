@@ -14,7 +14,7 @@
    el JS con ?v=NN para romper cualquier copia vieja al cambiar de
    versión. Flujo al llegar un SW nuevo: skipWaiting al instalar,
    borrado de los cachés viejos al activar y clients.claim. */
-const CACHE = 'soporte-dfa-v35';
+const CACHE = 'soporte-dfa-v36';
 const SHELL = ['/', '/index.html', '/styles.css?v=34', '/app.js?v=34', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
