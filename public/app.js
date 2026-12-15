@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
    si un teléfono sirve una carcasa vieja, el sello lo delata (muestra
    la versión vieja o no aparece) y no hay que adivinar si un problema
    visual es caché o un bug real. */
-const APP_VERSION = 'v36';
+const APP_VERSION = 'v37';
 for (const idSello of ['version-pie', 'version-perfil']) {
   const sello = $(idSello);
   if (sello) sello.textContent = 'Soporte DFA · ' + APP_VERSION;
@@ -24,8 +24,7 @@ for (const idSello of ['version-pie', 'version-perfil']) {
 const NOVEDADES = {
   version: APP_VERSION,
   texto: `✨ ¡Tenemos novedades!
-📋 Ahora copiar un mensaje es más fácil: toca un mensaje de texto y se copia automáticamente, sin tener que seleccionar nada.
-🗂️ Y organizamos la lista de casos: los cerrados viven solo en su sección de Cerrados, para que la lista principal quede limpia.`,
+💻 Ahora la app también se puede instalar en tu MacBook o computadora, como una aplicación más con su propio icono: en Safari abre la página y elige Archivo → «Añadir al Dock»; en Chrome toca el icono de instalar en la barra de direcciones.`,
 };
 function claveNovedades() {
   return 'sdfa_novedades_' + NOVEDADES.version + '_visto_' + (yo ? yo.id : '');
