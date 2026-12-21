@@ -365,6 +365,22 @@ h3{color:var(--purpura-oscuro)}
 .msg{max-width:78%;padding:10px 13px;border-radius:18px;font-size:16px;line-height:1.4;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 .msg .autor{font-size:13px;font-weight:700;margin-bottom:3px;opacity:.8}
 .msg .hora{font-size:12px;opacity:.6;margin-top:4px;text-align:right}
+/* v38: pie de la burbuja en los mensajes de texto — botón VISIBLE
+   «📋 Copiar» a la izquierda y la hora a la derecha, en la misma fila.
+   En la burbuja ajena (blanca) el botón va en lavanda suave; en la
+   propia (púrpura) va en blanco translúcido pa' que se lea igual. */
+.msg .msg-pie{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:5px}
+.msg .msg-pie .hora{margin-top:0}
+.btn-copiar-msg{
+  background:#f1e7fa;border:1px solid #d9c6f0;color:var(--purpura-oscuro);
+  font:inherit;font-size:12px;font-weight:700;line-height:1;
+  padding:6px 11px;border-radius:999px;cursor:pointer;flex:none;
+}
+.btn-copiar-msg:active{background:#e3d0f7}
+.msg.propio .btn-copiar-msg{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.4);color:#fff}
+.msg.propio .btn-copiar-msg:active{background:rgba(255,255,255,.32)}
+.btn-copiar-msg.copiado{border-color:var(--ok);color:var(--ok)}
+.msg.propio .btn-copiar-msg.copiado{border-color:#7be3bd;color:#7be3bd}
 .msg.propio{align-self:flex-end;background:var(--purpura);color:#fff;border-bottom-right-radius:6px}
 .msg.ajeno{align-self:flex-start;background:#fff;border:1px solid var(--borde);border-bottom-left-radius:6px}
 .msg.sticker{background:transparent;box-shadow:none;font-size:52px;padding:2px}
