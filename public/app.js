@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
    si un teléfono sirve una carcasa vieja, el sello lo delata (muestra
    la versión vieja o no aparece) y no hay que adivinar si un problema
    visual es caché o un bug real. */
-const APP_VERSION = 'v37';
+const APP_VERSION = 'v38';
 for (const idSello of ['version-pie', 'version-perfil']) {
   const sello = $(idSello);
   if (sello) sello.textContent = 'Soporte DFA · ' + APP_VERSION;
@@ -24,7 +24,7 @@ for (const idSello of ['version-pie', 'version-perfil']) {
 const NOVEDADES = {
   version: APP_VERSION,
   texto: `✨ ¡Tenemos novedades!
-💻 Ahora la app también se puede instalar en tu MacBook o computadora, como una aplicación más con su propio icono: en Safari abre la página y elige Archivo → «Añadir al Dock»; en Chrome toca el icono de instalar en la barra de direcciones.`,
+📋 Ahora cada mensaje de texto del chat trae un botón «Copiar» bien visible: tócalo y el mensaje se copia completo, listo para pegarlo donde quieras. También lo encuentras en el menú ⋮ de cada mensaje.`,
 };
 function claveNovedades() {
   return 'sdfa_novedades_' + NOVEDADES.version + '_visto_' + (yo ? yo.id : '');
@@ -1357,9 +1357,11 @@ async function cargarMensajes(bajar) {
           ${cita}
           ${cuerpo}
           ${reaccionesHTML(m)}
-          <div class="hora">${hora(m.createdAt)}</div>
+          ${m.tipo === 'texto' && m.texto
+            ? `<div class="msg-pie"><button type="button" class="btn-copiar-msg" data-copiar-msg="${m.id}" title="Copiar el texto de este mensaje">📋 Copiar</button><span class="hora">${hora(m.createdAt)}</span></div>`
+            : `<div class="hora">${hora(m.createdAt)}</div>`}
         </div>
-        <button type="button" class="btn-opciones-msg" data-opciones-msg="${m.id}" title="Opciones del mensaje (responder / eliminar)">⋮</button>
+        <button type="button" class="btn-opciones-msg" data-opciones-msg="${m.id}" title="Opciones del mensaje (responder / copiar / eliminar)">⋮</button>
       </div>`;
     }).join('');
     firmaMensajes = firma;
@@ -1662,7 +1664,7 @@ $('btn-audio-cancelar').addEventListener('click', cancelarGrabacion);
    el contextmenu bloqueado por si el dedo se demora sobre el botón. */
 btnAudioEl.addEventListener('contextmenu', (e) => e.preventDefault());
 
-/* ------------- Opciones del mensaje: responder y eliminar -------------
+/* ------------- Opciones del mensaje: responder, copiar y eliminar -------------
    - Teléfono: deslizar el mensaje a la izquierda = responder; mantener
      presionado = menú de opciones.
    - Computadora: clic derecho sobre el mensaje = menú (Responder /
@@ -1683,6 +1685,7 @@ menuMsg.innerHTML = `
   </div>
   <input id="reacc-input" class="reacc-input" type="text" placeholder="Toca aquí y elige un emoji de tu teclado…" autocomplete="off" hidden>
   <button type="button" data-acc="responder">↩️ Responder</button>
+  <button type="button" data-acc="copiar">📋 Copiar</button>
   <button type="button" data-acc="eliminar">🗑️ Eliminar</button>`;
 document.body.appendChild(menuMsg);
 let menuMsgId = null;
@@ -1700,8 +1703,10 @@ function abrirMenuMsg(m, x, y) {
   menuMsgId = m.id;
   menuAbiertoEn = Date.now();
   menuMsg.querySelector('[data-acc="eliminar"]').hidden = !puedeEliminar(m);
+  /* Copiar solo tiene sentido en mensajes de texto con contenido. */
+  menuMsg.querySelector('[data-acc="copiar"]').hidden = !(m.tipo === 'texto' && m.texto);
   menuMsg.hidden = false;
-  const ancho = 250, alto = 230;
+  const ancho = 250, alto = 280;
   menuMsg.style.left = Math.max(8, Math.min(x, window.innerWidth - ancho - 8)) + 'px';
   menuMsg.style.top = Math.max(8, Math.min(y, window.innerHeight - alto - 8)) + 'px';
 }
@@ -1736,6 +1741,7 @@ menuMsg.addEventListener('click', async (e) => {
   cerrarMenuMsg();
   if (!m) return;
   if (acc === 'responder') { activarRespuesta(m); return; }
+  if (acc === 'copiar') { if (await copiarTextoMsg(m.texto)) avisoCopiado(); return; }
   if (acc === 'eliminar') {
     if (bloqueadoPorPreview()) return;
     if (!confirm('¿Eliminar este mensaje para todos? Desaparece por completo del chat, también para la otra persona.')) return;
@@ -1780,8 +1786,31 @@ cajaChat.addEventListener('click', (e) => {
 /* v36 (pedido de Mell, 07/12/2026): clic izquierdo sobre un mensaje de
    texto lo copia automáticamente, sin tener que arrastrar pa'
    seleccionar y darle copiar. No copia si el clic fue en el botón ⋮,
-   un enlace, una foto, un audio/video o una reacción, ni si la persona
+   en el botón «Copiar» de la v38 (ese copia por su propia vía), un
+   enlace, una foto, un audio/video o una reacción, ni si la persona
    alcanzó a seleccionar texto arrastrando (eso se respeta tal cual). */
+/* Copia un texto al portapapeles y devuelve si lo logró: primero la
+   API moderna y, de respaldo, el textarea temporal con
+   execCommand('copy'), porque en algunos contextos de la PWA instalada
+   (sobre todo iPhone) la API moderna no está disponible o se niega. */
+async function copiarTextoMsg(texto) {
+  if (!texto) return false;
+  try {
+    await navigator.clipboard.writeText(texto);
+    return true;
+  } catch (err) {
+    const ta = document.createElement('textarea');
+    ta.value = texto;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+}
 let toastCopiado = null;
 let timerToastCopiado = null;
 function avisoCopiado() {
@@ -1796,28 +1825,34 @@ function avisoCopiado() {
   timerToastCopiado = setTimeout(() => toastCopiado.classList.remove('visible'), 1400);
 }
 cajaChat.addEventListener('click', async (e) => {
-  if (e.target.closest('[data-opciones-msg], a, img, video, audio, .reacciones')) return;
+  if (e.target.closest('[data-opciones-msg], [data-copiar-msg], a, img, video, audio, .reacciones')) return;
   const sel = window.getSelection && window.getSelection();
   if (sel && String(sel).length > 0) return;
   const fila = e.target.closest('.msg-row');
   if (!fila) return;
   const m = mensajesPorId.get(Number(fila.dataset.id));
   if (!m || m.tipo !== 'texto' || !m.texto) return;
-  let copiado = false;
-  try {
-    await navigator.clipboard.writeText(m.texto);
-    copiado = true;
-  } catch (err) {
-    const ta = document.createElement('textarea');
-    ta.value = m.texto;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    try { copiado = document.execCommand('copy'); } catch (e2) { copiado = false; }
-    ta.remove();
-  }
-  if (copiado) avisoCopiado();
+  if (await copiarTextoMsg(m.texto)) avisoCopiado();
+});
+/* v38 (pedido de Mell, 21/12/2026): botón VISIBLE «📋 Copiar» dentro de
+   cada mensaje de texto, pa' copiar sin adivinar gestos — el clic sobre
+   la burbuja de la v36 no se descubría en el teléfono y dentro del caso
+   no había ninguna opción a la vista pa' copiar un mensaje y pegarlo
+   en otro lado. Al tocarlo copia el texto completo, el propio botón
+   cambia a «✓ Copiado» por un momento y sale el aviso flotante. La
+   misma opción quedó también en el menú ⋮ del mensaje. */
+cajaChat.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-copiar-msg]');
+  if (!b) return;
+  e.stopPropagation();
+  const m = mensajesPorId.get(Number(b.dataset.copiarMsg));
+  if (!m || m.tipo !== 'texto' || !m.texto) return;
+  if (!(await copiarTextoMsg(m.texto))) return;
+  avisoCopiado();
+  const original = b.innerHTML;
+  b.innerHTML = '✓ Copiado';
+  b.classList.add('copiado');
+  setTimeout(() => { b.innerHTML = original; b.classList.remove('copiado'); }, 1200);
 });
 /* Clic derecho (computadora) sobre un mensaje: menú de opciones */
 cajaChat.addEventListener('contextmenu', (e) => {
