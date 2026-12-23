@@ -13,7 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Soporte DFA">
-<link rel="stylesheet" href="/styles.css?v=38">
+<link rel="stylesheet" href="/styles.css?v=39">
 </head>
 <body>
 <header class="topbar">
@@ -26,7 +26,7 @@
   </div>
   <div class="top-actions">
     <button id="btn-notif" class="btn btn-soft" hidden>🔔 Activar notificaciones</button>
-    <button id="btn-instalar" class="btn btn-soft" hidden>Instalar la aplicación</button>
+    <button id="btn-instalar" class="btn btn-soft btn-instalar-app" hidden>📲 Instalar app</button>
     <button id="btn-vista-creadora" class="btn btn-soft" hidden>👀 Ver como creadora</button>
     <span id="mi-avatar" class="avatar avatar-top" hidden></span>
     <span id="quien" class="quien"></span>
@@ -44,6 +44,13 @@
   <section class="card auth-card">
     <h1>🌸 Bienvenida</h1>
     <p class="muted">Este es el espacio privado de soporte de la agencia. Cada caso es personal: solo tú y la administradora pueden ver tu chat.</p>
+    <!-- v39: botón de instalación en la misma pantalla de entrada, pa'
+         que la creadora deje la app instalada en su teléfono sin seguir
+         la guía manual de pasos. Lo muestra/oculta app.js según la
+         plataforma y si ya está instalada; la misma clase
+         .btn-instalar-app agrupa este botón y el del encabezado. -->
+    <button id="btn-instalar-auth" class="btn btn-primary btn-instalar-app" type="button" hidden>📲 Instalar app</button>
+    <p class="hint hint-instalar" id="hint-instalar-auth" hidden>Déjala instalada en tu teléfono y entra directo desde tu pantalla, como cualquier app.</p>
     <div class="tabs">
       <button id="tab-login" class="tab activa" type="button">Iniciar sesión</button>
       <button id="tab-registro" class="tab" type="button">Crear cuenta</button>
@@ -381,6 +388,24 @@
   </div>
 </div>
 
+<!-- Instalar en iPhone/iPad (v39): Safari no ofrece instalación
+     automática (no hay beforeinstallprompt), así que al tocar
+     «📲 Instalar app» se abre este cartelito con SOLO los 2 pasos.
+     En Android/Chrome el botón usa el prompt nativo del navegador y
+     este modal no se usa. Lo abre y lo cierra app.js. -->
+<div id="modal-instalar-ios" class="modal-novedades" hidden>
+  <div class="novedades-card">
+    <div class="novedades-texto">
+      <p><strong>📲 Instala la app en tu iPhone</strong></p>
+      <p>Es rapidito, solo 2 pasos:</p>
+      <p>1️⃣ Toca el botón <strong>Compartir</strong> (el cuadrito con la flecha hacia arriba ⬆️, en la barra de Safari).</p>
+      <p>2️⃣ Elige <strong>«Agregar a pantalla de inicio»</strong>.</p>
+      <p>Y listo 🌸 queda en tu pantalla como cualquier app.</p>
+    </div>
+    <button id="btn-instalar-ios-ok" class="btn btn-primary" type="button">Entendido</button>
+  </div>
+</div>
+
 <footer class="pie">
   <small>🌸 Soporte Digital Flower Agency · Tu caso es privado: nadie ve el chat de nadie.</small>
   <!-- Sello de versión: lo rellena app.js con la constante APP_VERSION.
@@ -389,6 +414,6 @@
   <small id="version-pie" class="version-sello"></small>
 </footer>
 
-<script src="/app.js?v=38"></script>
+<script src="/app.js?v=39"></script>
 </body>
 </html>
