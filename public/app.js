@@ -7,7 +7,7 @@ const $ = (id) => document.getElementById(id);
    si un teléfono sirve una carcasa vieja, el sello lo delata (muestra
    la versión vieja o no aparece) y no hay que adivinar si un problema
    visual es caché o un bug real. */
-const APP_VERSION = 'v38';
+const APP_VERSION = 'v39';
 for (const idSello of ['version-pie', 'version-perfil']) {
   const sello = $(idSello);
   if (sello) sello.textContent = 'Soporte DFA · ' + APP_VERSION;
@@ -24,7 +24,7 @@ for (const idSello of ['version-pie', 'version-perfil']) {
 const NOVEDADES = {
   version: APP_VERSION,
   texto: `✨ ¡Tenemos novedades!
-📋 Ahora cada mensaje de texto del chat trae un botón «Copiar» bien visible: tócalo y el mensaje se copia completo, listo para pegarlo donde quieras. También lo encuentras en el menú ⋮ de cada mensaje.`,
+📲 Ahora puedes instalar la app en tu teléfono con un solo botón: busca «📲 Instalar app» en la pantalla de entrada o arriba en la app, tócalo y sigue el paso que te salga. Queda en tu pantalla como cualquier app, pa' que entres directo a tu caso.`,
 };
 function claveNovedades() {
   return 'sdfa_novedades_' + NOVEDADES.version + '_visto_' + (yo ? yo.id : '');
@@ -1933,15 +1933,52 @@ cajaChat.addEventListener('touchcancel', () => {
   }
 }, { passive: true });
 
-/* ---------------- Instalación (PWA) ---------------- */
+/* ---------------- Instalación (PWA) ----------------
+   v39 (pedido de Mell, 23/12/2026): botón «📲 Instalar app» DENTRO de
+   la app —en la pantalla de entrada y en el encabezado— pa' que las
+   creadoras la instalen sin seguir la guía manual de pasos.
+   - Android/Chrome: se captura beforeinstallprompt y el botón llama
+     al prompt nativo; si acepta, el botón se oculta (también al
+     dispararse appinstalled).
+   - iPhone/iPad: Safari nunca dispara beforeinstallprompt, así que
+     el botón se muestra igual y al tocarlo abre el modal con SOLO
+     los 2 pasos (Compartir → «Agregar a pantalla de inicio»).
+   - Si la app YA corre instalada (display-mode: standalone o
+     navigator.standalone en iOS), el botón NUNCA se muestra. */
+const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function appYaInstalada() {
+  return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+    || window.navigator.standalone === true;
+}
+function refrescarBotonesInstalar() {
+  const mostrar = !appYaInstalada() && (!!deferredInstall || esIOS);
+  document.querySelectorAll('.btn-instalar-app').forEach((b) => { b.hidden = !mostrar; });
+  const hint = $('hint-instalar-auth');
+  if (hint) hint.hidden = !mostrar;
+}
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault(); deferredInstall = e;
-  $('btn-instalar').hidden = false;
+  refrescarBotonesInstalar();
 });
-$('btn-instalar').onclick = async () => {
-  if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; $('btn-instalar').hidden = true; }
-  else alert('En iPhone: pulsa Compartir y luego "Añadir a pantalla de inicio". En la computadora: busca el icono de instalar en la barra de direcciones del navegador.');
-};
+window.addEventListener('appinstalled', () => {
+  deferredInstall = null;
+  refrescarBotonesInstalar();
+});
+async function instalarApp() {
+  if (deferredInstall) {
+    const prompt = deferredInstall; deferredInstall = null;
+    prompt.prompt();
+    try { await prompt.userChoice; } catch (e) { /* si no elige, el botón vuelve a salir */ }
+    refrescarBotonesInstalar();
+    return;
+  }
+  if (esIOS) { $('modal-instalar-ios').hidden = false; return; }
+  alert('Para instalar la app: en la computadora, busca el icono de instalar en la barra de direcciones del navegador.');
+}
+document.querySelectorAll('.btn-instalar-app').forEach((b) => { b.onclick = instalarApp; });
+$('btn-instalar-ios-ok').onclick = () => { $('modal-instalar-ios').hidden = true; };
+refrescarBotonesInstalar();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
