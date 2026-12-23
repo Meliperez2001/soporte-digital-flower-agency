@@ -658,6 +658,12 @@ button.reaccion{font:inherit;cursor:pointer}
 }
 .novedades-texto{font-size:16px;line-height:1.55;color:var(--texto)}
 .novedades-card .btn{align-self:stretch}
+.novedades-texto p{margin:0 0 10px}
+.novedades-texto p:last-child{margin-bottom:0}
+/* Botón «📲 Instalar app» en la pantalla de entrada (v39): a todo el
+   ancho de la tarjeta, con su línea de ayuda debajo. */
+#btn-instalar-auth{width:100%;margin-top:14px}
+.hint-instalar{margin:8px 0 0;text-align:center}
 /* Plantillas de las historias de texto (v32): fondos hechos solo con
    CSS (degradados y patrones radiales), sin imágenes externas. Las
    mismas clases pintan el fondo en el visor a pantalla completa, en
