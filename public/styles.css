@@ -664,6 +664,64 @@ button.reaccion{font:inherit;cursor:pointer}
    ancho de la tarjeta, con su línea de ayuda debajo. */
 #btn-instalar-auth{width:100%;margin-top:14px}
 .hint-instalar{margin:8px 0 0;text-align:center}
+/* Guía paso a paso de instalación en iPhone (v39): 3 pantallas con
+   dibujos grandes estilo iOS (barra de Safari, menú y confirmación,
+   en tarjetas claras como las de verdad) sobre el fondo púrpura de
+   la app; se avanza con «Siguiente» y los puntos marcan el paso. */
+.instalar-card{position:relative}
+.instalar-cerrar{
+  position:absolute;top:8px;right:10px;background:none;border:none;
+  color:var(--muted);font-size:18px;cursor:pointer;padding:6px;line-height:1;
+}
+.instalar-dibujo{
+  background:linear-gradient(160deg,#3a1d55,#241335);
+  border:1px solid var(--borde);border-radius:14px;
+  padding:20px 16px;min-height:158px;
+  display:flex;align-items:center;justify-content:center;
+}
+.instalar-titulo{font-size:18px;font-weight:700;text-align:center;margin:16px 0 6px;color:var(--texto)}
+.instalar-texto{text-align:center;color:var(--muted);margin:0;font-size:15px;line-height:1.45}
+.instalar-dots{display:flex;gap:7px;justify-content:center;margin:16px 0 2px}
+.instalar-dot{width:9px;height:9px;border-radius:50%;background:var(--borde)}
+.instalar-dot.activa{background:var(--rosa)}
+/* Pantalla 1: la barra de abajo de Safari con Compartir resaltado */
+.dibujo-barra{
+  background:#f4f1f8;border-radius:999px;padding:10px 24px;
+  display:flex;align-items:center;gap:28px;
+  box-shadow:0 6px 18px rgba(0,0,0,.35);
+}
+.dibujo-nav{color:#9a8fb0;font-size:28px;font-weight:700;line-height:1}
+.dibujo-compartir-circulo{
+  background:#f9e4f0;border:3px solid var(--rosa);border-radius:50%;
+  width:78px;height:78px;flex:none;
+  display:flex;align-items:center;justify-content:center;
+}
+.dibujo-compartir{width:46px;height:46px}
+/* Pantalla 2: el menú de Safari con la opción resaltada */
+.dibujo-menu{
+  background:#fdfbff;border-radius:16px;padding:10px;width:100%;max-width:330px;
+  box-shadow:0 6px 18px rgba(0,0,0,.35);
+}
+.dibujo-fila{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:10px}
+.dibujo-fila .dibujo-linea{display:block;height:10px;border-radius:5px;background:#ddd3ea;width:72%}
+.dibujo-fila .dibujo-linea.corta{width:46%}
+.dibujo-fila.objetivo{background:#f9e4f0;border:2px solid var(--rosa)}
+.dibujo-icono-mas{width:26px;height:26px;flex:none}
+.dibujo-fila-texto{color:#2c1e40;font-size:15px;font-weight:600}
+/* Pantalla 3: la confirmación con «Agregar» y el icono ya puesto */
+.dibujo-confirmar{display:flex;flex-direction:column;align-items:center;gap:11px;width:100%;max-width:330px}
+.dibujo-barra-agregar{
+  background:#fdfbff;border-radius:12px;width:100%;box-sizing:border-box;
+  display:flex;justify-content:space-between;align-items:center;padding:10px 14px;
+  box-shadow:0 6px 18px rgba(0,0,0,.35);
+}
+.dibujo-cancelar{color:#9a8fb0;font-size:14px}
+.dibujo-agregar{
+  color:#751d95;font-weight:800;font-size:15px;
+  border:2px solid var(--rosa);background:#f9e4f0;border-radius:999px;padding:3px 13px;
+}
+.dibujo-app-icono{width:64px;height:64px;border-radius:15px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.dibujo-app-nombre{color:var(--texto);font-size:14px;font-weight:600}
 /* Plantillas de las historias de texto (v32): fondos hechos solo con
    CSS (degradados y patrones radiales), sin imágenes externas. Las
    mismas clases pintan el fondo en el visor a pantalla completa, en
