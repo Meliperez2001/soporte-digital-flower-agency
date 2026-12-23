@@ -1941,8 +1941,9 @@ cajaChat.addEventListener('touchcancel', () => {
      al prompt nativo; si acepta, el botón se oculta (también al
      dispararse appinstalled).
    - iPhone/iPad: Safari nunca dispara beforeinstallprompt, así que
-     el botón se muestra igual y al tocarlo abre el modal con SOLO
-     los 2 pasos (Compartir → «Agregar a pantalla de inicio»).
+     el botón se muestra igual y al tocarlo abre la guía paso a paso
+     de 3 pantallas con dibujos (Compartir → «Agregar a pantalla de
+     inicio» → «Agregar»).
    - Si la app YA corre instalada (display-mode: standalone o
      navigator.standalone en iOS), el botón NUNCA se muestra. */
 const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent)
@@ -1973,11 +1974,38 @@ async function instalarApp() {
     refrescarBotonesInstalar();
     return;
   }
-  if (esIOS) { $('modal-instalar-ios').hidden = false; return; }
+  if (esIOS) { abrirGuiaInstalarIOS(); return; }
   alert('Para instalar la app: en la computadora, busca el icono de instalar en la barra de direcciones del navegador.');
 }
 document.querySelectorAll('.btn-instalar-app').forEach((b) => { b.onclick = instalarApp; });
-$('btn-instalar-ios-ok').onclick = () => { $('modal-instalar-ios').hidden = true; };
+/* Guía paso a paso de iPhone (v39, ajuste de Mell 23/12/2026): 3
+   pantallas con dibujos grandes de lo que hay que tocar —Compartir,
+   «Agregar a pantalla de inicio» y «Agregar»— que se avanzan con
+   «Siguiente»; en la última el botón pasa a «¡Listo! 🌸» y cierra.
+   La ✕ cierra en cualquier pantalla, y al abrir siempre empieza en
+   la pantalla 1. */
+let pasoInstalar = 1;
+function mostrarPasoInstalar(n) {
+  pasoInstalar = n;
+  for (let i = 1; i <= 3; i++) {
+    const p = $('instalar-paso-' + i);
+    if (p) p.hidden = i !== n;
+  }
+  document.querySelectorAll('.instalar-dot').forEach((d) => {
+    d.classList.toggle('activa', Number(d.dataset.paso) === n);
+  });
+  $('btn-instalar-siguiente').textContent = n === 3 ? '¡Listo! 🌸' : 'Siguiente';
+}
+function abrirGuiaInstalarIOS() {
+  mostrarPasoInstalar(1);
+  $('modal-instalar-ios').hidden = false;
+}
+function cerrarGuiaInstalarIOS() { $('modal-instalar-ios').hidden = true; }
+$('btn-instalar-siguiente').onclick = () => {
+  if (pasoInstalar < 3) mostrarPasoInstalar(pasoInstalar + 1);
+  else cerrarGuiaInstalarIOS();
+};
+$('btn-instalar-ios-cerrar').onclick = cerrarGuiaInstalarIOS;
 refrescarBotonesInstalar();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
